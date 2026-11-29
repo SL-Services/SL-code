@@ -1,0 +1,116 @@
+name: SL Code release
+
+# Pushing a tag like v1.2.3 builds the desktop app for Windows (installer .exe),
+# macOS (.dmg) and Linux (.AppImage) on GitHub-hosted runners, then publishes
+# them on a GitHub Release. Builds are unsigned: no signing secrets are needed,
+# so Windows SmartScreen and macOS Gatekeeper warn on first launch.
+#
+#   git tag v0.1.0 && git push origin v0.1.0
+
+# Run it by hand from the Actions tab to try the builds: it uploads the installers
+# as workflow artifacts and publishes nothing.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version stamped on the trial build"
+        type: string
+        default: "0.0.0-test"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            runner: windows-latest
+            platform: win
+            rust_target: x86_64-pc-windows-msvc
+            target: nsis
+            arch: x64
+          - name: macOS
+            runner: macos-latest
+            platform: mac
+            rust_target: aarch64-apple-darwin
+            target: dmg
+            arch: arm64
+          - name: Linux
+            runner: ubuntu-latest
+            platform: linux
+            rust_target: x86_64-unknown-linux-gnu
+            target: AppImage
+            arch: x64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Set up Vite+ and dependencies
+        uses: ./.github/actions/setup-ci-deps
+
+      # The desktop build compiles its native helpers with Cargo.
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+          targets: ${{ matrix.rust_target }}
+
+      - name: Build desktop app
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          version="${INPUT_VERSION:-${GITHUB_REF_NAME#v}}"
+          vp run dist:desktop:artifact \
+            --platform "${{ matrix.platform }}" \
+            --target "${{ matrix.target }}" \
+            --arch "${{ matrix.arch }}" \
+            --build-version "$version" \
+            --output-dir release-out \
+            --verbose
+
+      - name: Upload installers
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            release-out/*.exe
+            release-out/*.dmg
+            release-out/*.AppImage
+          if-no-files-found: error
+          # Installers are already compressed.
+          compression-level: 0
+
+  publish:
+    name: Publish release
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download installers
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: installer-*
+          path: installers
+          merge-multiple: true
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" installers/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "SL Code $GITHUB_REF_NAME" \
+            --generate-notes
