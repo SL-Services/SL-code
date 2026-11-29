@@ -2,15 +2,14 @@ import { createHash, randomBytes } from "node:crypto";
 
 import type { Db } from "./db.ts";
 import type { GithubApi } from "./github.ts";
+import type { Relay } from "./relay.ts";
+import { createTasks, fail, json } from "./tasks.ts";
 
 const SESSION_DAYS = 30;
 const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const MAX_SKILL_BYTES = 64 * 1024;
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
-const fail = (status: number, error: string) => json(status, { error });
 
 interface Caller {
   readonly id: number;
@@ -32,17 +31,17 @@ export function validateSkill(name: string, content: string): string | null {
 export function createHub(deps: {
   readonly db: Db;
   readonly github: GithubApi;
+  readonly relay: Relay;
   readonly now?: () => Date;
 }) {
-  const { db, github } = deps;
+  const { db, github, relay } = deps;
+  const tasks = createTasks({ db, relay });
   const now = deps.now ?? (() => new Date());
 
   const one = async <T>(sql: string, params: ReadonlyArray<unknown>) =>
     (await db.query<T>(sql, params)).rows[0];
 
-  async function caller(req: Request): Promise<Caller | null> {
-    const token = /^Bearer (.+)$/.exec(req.headers.get("authorization") ?? "")?.[1];
-    if (token === undefined) return null;
+  async function authenticate(token: string): Promise<Caller | null> {
     return (
       (await one<Caller>(
         `SELECT u.id, u.login FROM sessions s JOIN users u ON u.id = s.user_id
@@ -51,6 +50,11 @@ export function createHub(deps: {
       )) ?? null
     );
   }
+
+  const caller = (req: Request) => {
+    const token = /^Bearer (.+)$/.exec(req.headers.get("authorization") ?? "")?.[1];
+    return token === undefined ? Promise.resolve(null) : authenticate(token);
+  };
 
   const roleIn = async (userId: number, org: string) =>
     (await one<{ id: number; role: "admin" | "member" }>(
@@ -136,7 +140,7 @@ export function createHub(deps: {
     return row!.version;
   }
 
-  return async function handle(req: Request): Promise<Response> {
+  async function handle(req: Request): Promise<Response> {
     const url = new URL(req.url);
     const path = url.pathname;
     const method = req.method;
@@ -171,6 +175,18 @@ export function createHub(deps: {
       return json(200, { org, members: count });
     }
 
+    const taskRoute = /^\/v1\/tasks\/([0-9a-f-]{36})(\/respond|\/progress)?$/.exec(path);
+    if (taskRoute !== null) {
+      const id = taskRoute[1]!;
+      const body =
+        method === "POST" ? ((await req.json().catch(() => ({}))) as Record<string, any>) : {};
+      if (method === "GET" && taskRoute[2] === undefined) return tasks.get(me, id);
+      if (method === "POST" && taskRoute[2] === "/respond")
+        return tasks.respond(me, id, body.accept === true);
+      if (method === "POST" && taskRoute[2] === "/progress") return tasks.progress(me, id, body);
+      return fail(404, "not found");
+    }
+
     const orgRoute = /^\/v1\/orgs\/([a-z0-9-]+)(\/.*)?$/.exec(path);
     if (orgRoute === null) return fail(404, "not found");
     const org = orgRoute[1]!;
@@ -186,15 +202,32 @@ export function createHub(deps: {
       return json(200, { members: await syncMembers(membership.id, githubToken, org) });
     }
 
+    if (method === "PUT" && rest === "/policy") {
+      return tasks.putPolicy(
+        me,
+        membership.id,
+        (await req.json().catch(() => ({}))) as Record<string, any>,
+      );
+    }
+    if (method === "POST" && rest === "/tasks") {
+      return tasks.create(
+        me,
+        membership.id,
+        (await req.json().catch(() => ({}))) as Record<string, any>,
+      );
+    }
+
     if (method === "GET" && rest === "/members") {
       const rows = (
-        await db.query<{ login: string; name: string | null; role: string }>(
-          `SELECT u.login, u.name, m.role FROM org_members m JOIN users u ON u.id = m.user_id
+        await db.query<{ id: number; login: string; name: string | null; role: string }>(
+          `SELECT u.id, u.login, u.name, m.role FROM org_members m JOIN users u ON u.id = m.user_id
            WHERE m.org_id = $1 ORDER BY u.login`,
           [membership.id],
         )
       ).rows;
-      return json(200, { members: rows });
+      return json(200, {
+        members: rows.map(({ id, ...member }) => ({ ...member, online: relay.isOnline(id) })),
+      });
     }
 
     if (method === "POST" && rest === "/projects") {
@@ -254,5 +287,7 @@ export function createHub(deps: {
     }
 
     return fail(404, "not found");
-  };
+  }
+
+  return { handle, authenticate };
 }

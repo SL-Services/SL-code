@@ -1,3 +1,4 @@
+import { layerHubRelay } from "./hub/HubRelay.ts";
 import { layerHubSkillSync } from "./hub/SkillSync.ts";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import * as DatabaseMigrationProgress from "./persistence/DatabaseMigrationProgress.ts";
@@ -1428,6 +1429,7 @@ const layerMakeServer = Layer.unwrap(
       layerTailscaleServe,
       layerCloudDesiredLinkReconcile,
       layerHubSkillSync,
+      layerHubRelay,
       HeapSnapshot.layer,
     );
 

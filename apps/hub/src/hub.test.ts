@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { migrate, type Db } from "./db.ts";
 import type { GithubApi, GithubOrgMember } from "./github.ts";
 import { createHub } from "./hub.ts";
+import { createRelay } from "./relay.ts";
 
 const SKILL = (name: string) => `---\nname: ${name}\ndescription: Review PRs\n---\nBody`;
 
@@ -32,6 +33,8 @@ let call: (
   opts?: { token?: string; body?: unknown; raw?: string },
 ) => Promise<{ status: number; body: any }>;
 let sessionFor: (ghToken: string) => Promise<string>;
+let relayRef: ReturnType<typeof createRelay>;
+let userId: (login: string) => Promise<number>;
 
 beforeEach(async () => {
   members = [
@@ -44,7 +47,11 @@ beforeEach(async () => {
     exec: (sql) => pg.exec(sql),
   };
   await migrate(db);
-  const handle = createHub({ db, github });
+  const relay = createRelay(db);
+  relayRef = relay;
+  userId = async (login) =>
+    (await db.query<{ id: number }>("SELECT id FROM users WHERE login = $1", [login])).rows[0]!.id;
+  const { handle } = createHub({ db, github, relay });
   call = async (method, path, opts = {}) => {
     const res = await handle(
       new Request(`http://hub${path}`, {
@@ -151,5 +158,133 @@ describe("hub", () => {
       ["review", null],
       ["deploy", "web"],
     ]);
+  });
+});
+
+describe("tasks and relay", () => {
+  const fakeSocket = () => {
+    const frames: Array<{ id: number | null; event: string; payload: any }> = [];
+    return { frames, send: (text: string) => frames.push(JSON.parse(text)) };
+  };
+
+  async function setup() {
+    const ada = await sessionFor("ada-token");
+    await call("POST", "/v1/orgs", {
+      token: ada,
+      body: { githubLogin: "acme", githubToken: "ada-token" },
+    });
+    const bob = await sessionFor("bob-token");
+    return { ada, bob };
+  }
+
+  it("denies by default, then honours the recipient's policy", async () => {
+    const { ada, bob } = await setup();
+    const ask = { to: "bob", kind: "delegate", prompt: "fix it", project: "web" };
+    expect((await call("POST", "/v1/orgs/acme/tasks", { token: ada, body: ask })).status).toBe(403);
+    expect(
+      (await call("POST", "/v1/orgs/acme/tasks", { token: ada, body: { ...ask, kind: "qa" } }))
+        .status,
+    ).toBe(403);
+
+    await call("PUT", "/v1/orgs/acme/policy", {
+      token: bob,
+      body: { qa: true, delegation: "ask" },
+    });
+    expect(
+      (await call("POST", "/v1/orgs/acme/tasks", { token: ada, body: { ...ask, kind: "qa" } })).body
+        .status,
+    ).toBe("accepted");
+    expect((await call("POST", "/v1/orgs/acme/tasks", { token: ada, body: ask })).body.status).toBe(
+      "offered",
+    );
+
+    await call("PUT", "/v1/orgs/acme/policy", {
+      token: bob,
+      body: { peer: "ada", qa: true, delegation: "auto" },
+    });
+    expect((await call("POST", "/v1/orgs/acme/tasks", { token: ada, body: ask })).body.status).toBe(
+      "accepted",
+    );
+  });
+
+  it("runs the human-in-the-loop handshake and relays progress", async () => {
+    const { ada, bob } = await setup();
+    await call("PUT", "/v1/orgs/acme/policy", { token: bob, body: { delegation: "ask" } });
+    const adaId = await userId("ada");
+    const bobId = await userId("bob");
+    const bobSocket = fakeSocket();
+    const adaSocket = fakeSocket();
+    await relayRef.attach(bobId, bobSocket);
+    await relayRef.attach(adaId, adaSocket);
+
+    const created = await call("POST", "/v1/orgs/acme/tasks", {
+      token: ada,
+      body: { to: "bob", kind: "delegate", prompt: "fix it", project: "web" },
+    });
+    const id = created.body.id;
+    expect(bobSocket.frames.map((f) => f.event)).toEqual(["task.offered"]);
+    expect(bobSocket.frames[0]!.payload).toMatchObject({
+      taskId: id,
+      from: "ada",
+      prompt: "fix it",
+    });
+
+    expect(
+      (await call("POST", `/v1/tasks/${id}/respond`, { token: ada, body: { accept: true } }))
+        .status,
+    ).toBe(404);
+    expect(
+      (await call("POST", `/v1/tasks/${id}/progress`, { token: bob, body: { chunk: "x" } })).status,
+    ).toBe(409);
+    expect(
+      (await call("POST", `/v1/tasks/${id}/respond`, { token: bob, body: { accept: true } })).body
+        .status,
+    ).toBe("accepted");
+    expect(bobSocket.frames.map((f) => f.event)).toEqual(["task.offered", "task.run"]);
+
+    await call("POST", `/v1/tasks/${id}/progress`, { token: bob, body: { chunk: "working" } });
+    await call("POST", `/v1/tasks/${id}/progress`, {
+      token: bob,
+      body: { status: "done", result: "ok", branch: `agent-task/${id}` },
+    });
+    expect(adaSocket.frames.map((f) => f.event)).toEqual([
+      "task.update",
+      "task.chunk",
+      "task.update",
+    ]);
+    expect(adaSocket.frames[1]!.id).toBeNull();
+    expect((await call("GET", `/v1/tasks/${id}`, { token: ada })).body).toMatchObject({
+      status: "done",
+      result: "ok",
+      branch: `agent-task/${id}`,
+    });
+  });
+
+  it("queues for an offline node, replays until acked, and shows presence", async () => {
+    const { ada, bob } = await setup();
+    await call("PUT", "/v1/orgs/acme/policy", { token: bob, body: { delegation: "auto" } });
+    const members = async () =>
+      (await call("GET", "/v1/orgs/acme/members", { token: ada })).body.members;
+    expect((await members()).find((m: any) => m.login === "bob").online).toBe(false);
+
+    await call("POST", "/v1/orgs/acme/tasks", {
+      token: ada,
+      body: { to: "bob", kind: "delegate", prompt: "later" },
+    });
+    const bobId = await userId("bob");
+    const first = fakeSocket();
+    await relayRef.attach(bobId, first);
+    expect((await members()).find((m: any) => m.login === "bob").online).toBe(true);
+    expect(first.frames.map((f) => f.event)).toEqual(["task.run"]);
+
+    const second = fakeSocket();
+    relayRef.detach(bobId, first);
+    await relayRef.attach(bobId, second);
+    expect(second.frames).toHaveLength(1);
+
+    await relayRef.ack(bobId, second.frames[0]!.id!);
+    const third = fakeSocket();
+    await relayRef.attach(bobId, third);
+    expect(third.frames).toHaveLength(0);
   });
 });
