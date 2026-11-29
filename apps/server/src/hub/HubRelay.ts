@@ -5,9 +5,12 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import * as Scope from "effect/Scope";
-import { HttpClient, HttpClientRequest } from "effect/http";
+import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
+import { HubOffer } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
 import { collectExpertise } from "../context/ExpertIndex.ts";
+import { HubOffers } from "./HubOffers.ts";
 import { ProjectService } from "../project/ProjectService.ts";
 import { PullRequestService } from "../pullRequest/PullRequestService.ts";
 import { reviewPullRequest, type ReviewRequest } from "./ReviewRunner.ts";
@@ -35,8 +38,8 @@ const MAX_BACKOFF = Duration.seconds(30);
 
 /**
  * The local agent's side of the Hub relay. Opt-in via SL_HUB_URL, SL_HUB_TOKEN and SL_HUB_REPOS
- * (JSON: project name to local checkout). Offers needing a human are only logged: answer them
- * through POST /v1/tasks/:id/respond until the UI shows them.
+ * (JSON: project name to local checkout). Offers needing a human go to HubOffers, which
+ * the web client shows in Settings and as a toast.
  */
 export const layerHubRelay = Layer.effectDiscard(
   Effect.gen(function* () {
@@ -52,6 +55,7 @@ export const layerHubRelay = Layer.effectDiscard(
     const scope = yield* Scope.Scope;
     const base = hubUrl.replace(/\/$/, "");
     const repos = parseRepoMap(repoMapRaw);
+    const offers = yield* HubOffers;
     const projects = yield* ProjectService;
     const pullRequests = yield* PullRequestService;
 
@@ -81,6 +85,23 @@ export const layerHubRelay = Layer.effectDiscard(
         .pipe(Effect.asVoid);
     const progress = (taskId: string, body: unknown) =>
       send("POST", `/v1/tasks/${taskId}/progress`, body);
+
+    // Offers answered or never seen while offline come back from the Hub, which keeps them.
+    const loadOffers = http
+      .execute(
+        HttpClientRequest.get(`${base}/v1/tasks/pending`).pipe(
+          HttpClientRequest.bearerToken(token),
+        ),
+      )
+      .pipe(
+        Effect.flatMap(
+          HttpClientResponse.schemaBodyJson(Schema.Struct({ offers: Schema.Array(HubOffer) })),
+        ),
+        Effect.flatMap(({ offers: pending }) => offers.replaceAll(pending)),
+        Effect.catchCause((cause) =>
+          Effect.logDebug("hub offers not loaded", { cause: Cause.pretty(cause) }),
+        ),
+      );
 
     // Tells the Hub who here knows which directories, so colleagues can be pointed to the right agent.
     const reportExpertise = Effect.forEach(
@@ -137,6 +158,7 @@ export const layerHubRelay = Layer.effectDiscard(
 
     const session = Effect.gen(function* () {
       const frames = yield* Queue.unbounded<Frame | null>();
+      yield* loadOffers.pipe(Effect.forkIn(scope));
       if (org) yield* reportExpertise.pipe(Effect.forkIn(scope));
       const ws = new WebSocket(`${base.replace(/^http/, "ws")}/v1/ws`);
       ws.onopen = () => sendJson(ws, { auth: token });
@@ -151,6 +173,7 @@ export const layerHubRelay = Layer.effectDiscard(
         frame = yield* Queue.take(frames)
       ) {
         if (frame.event === "task.run") {
+          yield* offers.remove((frame.payload as HubTask).taskId);
           yield* execute(frame.payload as HubTask).pipe(
             Effect.catchCause((cause) =>
               Effect.logWarning("hub task failed", { cause: Cause.pretty(cause) }),
@@ -166,9 +189,12 @@ export const layerHubRelay = Layer.effectDiscard(
             Effect.forkIn(scope),
           );
         } else if (frame.event === "task.offered") {
-          yield* Effect.logInfo(
-            `hub: ${frame.payload.from} offers task ${frame.payload.taskId}; respond via POST /v1/tasks/${frame.payload.taskId}/respond`,
-          );
+          yield* offers.add({
+            taskId: frame.payload.taskId,
+            from: frame.payload.from,
+            project: frame.payload.project ?? null,
+            prompt: frame.payload.prompt,
+          });
         }
         // Acked once handed off, so a replay after reconnect cannot start the same run twice.
         if (frame.id !== null) sendJson(ws, { ack: frame.id });

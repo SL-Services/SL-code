@@ -1,3 +1,4 @@
+import * as HubOffers from "./hub/HubOffers.ts";
 import { layerHubRelay } from "./hub/HubRelay.ts";
 import { layerHubSkillSync } from "./hub/SkillSync.ts";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
@@ -951,6 +952,8 @@ const layerMakeRoutes = Layer.mergeAll(
   Layer.provide(RemoteDelegation.layer.pipe(Layer.provide(ProjectionStoreV2.layer))),
   // Links agents ask for: shown in a thread from /mcp, answered over WebSocket.
   Layer.provide(PeerLinkRequests.layer),
+  // Delegated tasks colleagues offered: filled by the Hub relay, answered over WebSocket.
+  Layer.provide(HubOffers.layer),
   // Share the service so HTTP/WS clients single-flight reads and invalidate each other's cached patches.
   Layer.provide(layerPullRequestService),
   Layer.provide(layerThreadIssueService),
@@ -1429,7 +1432,7 @@ const layerMakeServer = Layer.unwrap(
       layerTailscaleServe,
       layerCloudDesiredLinkReconcile,
       layerHubSkillSync,
-      layerHubRelay.pipe(Layer.provide(layerPullRequestService)),
+      layerHubRelay.pipe(Layer.provide(layerPullRequestService), Layer.provide(HubOffers.layer)),
       HeapSnapshot.layer,
     );
 
