@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { type EnvironmentId, type HubOffer } from "@t3tools/contracts";
+import { type EnvironmentId, type HubOffer, type HubRunningTask } from "@t3tools/contracts";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -18,6 +18,8 @@ import { ITEM_ROW_CLASSNAME, ITEM_ROW_INNER_CLASSNAME } from "./itemRows";
 import { SettingsSection } from "./settingsLayout";
 
 const OFFERS_REFRESH_MS = 15_000;
+// Fast enough that Stop reaches a task that has just ended, only while teammates are working here.
+const RUNNING_REFRESH_MS = 3_000;
 
 /**
  * Tasks teammates asked this machine's agent to do. Nothing runs until the owner accepts here.
@@ -39,24 +41,73 @@ export function HubOffersSettings({
     () => {
       if (!offers.isPending) offers.refresh();
     },
-    { key: `hub-offers:${environmentId}`, intervalMs: OFFERS_REFRESH_MS, refreshOnShow: true },
+    {
+      key: `hub-offers:${environmentId}`,
+      intervalMs: offers.data?.running.length ? RUNNING_REFRESH_MS : OFFERS_REFRESH_MS,
+      refreshOnShow: true,
+    },
   );
   if (!offers.data?.configured) return null;
   const title = gt("Team requests");
   return (
-    <SettingsSection title={environmentLabel === null ? title : `${title} · ${environmentLabel}`}>
-      {offers.data.offers.length === 0 ? (
-        <div className={ITEM_ROW_CLASSNAME}>
-          <p className="text-sm text-muted-foreground" role="status">
-            {gt("No requests waiting. Tasks teammates delegate to you show up here.")}
-          </p>
+    <>
+      {offers.data.running.length > 0 ? (
+        <SettingsSection title={gt("Running for teammates")}>
+          {offers.data.running.map((task) => (
+            <RunningRow key={task.taskId} environmentId={environmentId} task={task} />
+          ))}
+        </SettingsSection>
+      ) : null}
+      <SettingsSection title={environmentLabel === null ? title : `${title} · ${environmentLabel}`}>
+        {offers.data.offers.length === 0 ? (
+          <div className={ITEM_ROW_CLASSNAME}>
+            <p className="text-sm text-muted-foreground" role="status">
+              {gt("No requests waiting. Tasks teammates delegate to you show up here.")}
+            </p>
+          </div>
+        ) : (
+          offers.data.offers.map((offer) => (
+            <HubOfferRow key={offer.taskId} environmentId={environmentId} offer={offer} />
+          ))
+        )}
+      </SettingsSection>
+    </>
+  );
+}
+
+/** A teammate's agent working on this machine now, with the owner's way to stop it. */
+function RunningRow({
+  environmentId,
+  task,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly task: HubRunningTask;
+}) {
+  const gt = useGT();
+  const canStop = useAtomValue(hubOffersEnvironment.cancel.permissionAtom(environmentId));
+  const cancel = useAtomCommand(hubOffersEnvironment.cancel);
+  return (
+    <div className={ITEM_ROW_CLASSNAME}>
+      <div className={ITEM_ROW_INNER_CLASSNAME}>
+        <div className="min-w-0 flex-1">
+          <h3 className="text-sm font-medium text-foreground">
+            {task.kind === "control"
+              ? gt("{from} is controlling your agent", { from: task.from })
+              : gt("Working for {from}", { from: task.from })}
+            {task.project === null ? "" : ` · ${task.project}`}
+          </h3>
         </div>
-      ) : (
-        offers.data.offers.map((offer) => (
-          <HubOfferRow key={offer.taskId} environmentId={environmentId} offer={offer} />
-        ))
-      )}
-    </SettingsSection>
+        {canStop ? (
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={() => void cancel({ environmentId, input: { taskId: task.taskId } })}
+          >
+            {gt("Stop")}
+          </Button>
+        ) : null}
+      </div>
+    </div>
   );
 }
 
@@ -75,10 +126,15 @@ function HubOfferRow({
   const answer = async (accept: boolean) => {
     if (accept) {
       const confirmed = await (requestConfirmDialog(
-        gt(
-          "Accept this task from {from}? An agent will edit files and run commands in an isolated copy of the project on this machine.",
-          { from: offer.from },
-        ),
+        offer.kind === "control"
+          ? gt(
+              "Let {from} work through your agent? It will edit files and run commands directly in your own checkout of this project, even while your screen is locked. You can stop it at any time.",
+              { from: offer.from },
+            )
+          : gt(
+              "Accept this task from {from}? An agent will edit files and run commands in an isolated copy of the project on this machine.",
+              { from: offer.from },
+            ),
       ) ?? Promise.resolve(false));
       if (!confirmed) return;
     }
@@ -99,12 +155,17 @@ function HubOfferRow({
       <div className={ITEM_ROW_INNER_CLASSNAME}>
         <div className="min-w-0 flex-1 space-y-1">
           <h3 className="text-sm font-medium text-foreground">
-            {offer.project === null
-              ? gt("{from} asks for help", { from: offer.from })
-              : gt("{from} asks for help on {project}", {
+            {offer.kind === "control"
+              ? gt("{from} wants to control your agent on {project}", {
                   from: offer.from,
-                  project: offer.project,
-                })}
+                  project: offer.project ?? "",
+                })
+              : offer.project === null
+                ? gt("{from} asks for help", { from: offer.from })
+                : gt("{from} asks for help on {project}", {
+                    from: offer.from,
+                    project: offer.project,
+                  })}
           </h3>
           <p className="line-clamp-4 whitespace-pre-wrap text-xs text-muted-foreground">
             {offer.prompt}

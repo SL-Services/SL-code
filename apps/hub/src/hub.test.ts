@@ -207,6 +207,79 @@ describe("tasks and relay", () => {
     );
   });
 
+  it("lets a teammate control an agent only inside the projects the owner named", async () => {
+    const { ada, bob } = await setup();
+    const control = { to: "bob", kind: "control", prompt: "run the tests", project: "web" };
+    const send = (body: object) => call("POST", "/v1/orgs/acme/tasks", { token: ada, body });
+    expect((await send(control)).status).toBe(403);
+
+    // Control with nowhere to act is a mistake, not a grant.
+    const empty = await call("PUT", "/v1/orgs/acme/policy", {
+      token: bob,
+      body: { control: "auto" },
+    });
+    expect(empty.status).toBe(400);
+
+    await call("PUT", "/v1/orgs/acme/policy", {
+      token: bob,
+      body: { control: "ask", controlProjects: ["web"] },
+    });
+    expect((await send({ ...control, project: "api" })).status).toBe(403);
+    expect((await send({ ...control, project: undefined })).status).toBe(403);
+    const asked = await send(control);
+    expect(asked.body).toMatchObject({ kind: "control", status: "offered" });
+    expect(asked.body.session).toMatch(/^[0-9a-f-]{36}$/);
+
+    await call("PUT", "/v1/orgs/acme/policy", {
+      token: bob,
+      body: { control: "auto", controlProjects: ["web"] },
+    });
+    const auto = await send({ ...control, session: asked.body.session });
+    expect(auto.body).toMatchObject({ status: "accepted", session: asked.body.session });
+
+    const policies = await call("GET", "/v1/orgs/acme/policy", { token: bob });
+    expect(policies.body.policies).toEqual([
+      { peer: null, qa: false, delegation: "deny", control: "auto", controlProjects: ["web"] },
+    ]);
+  });
+
+  it("lets either side cancel an unfinished task and keeps a history", async () => {
+    const { ada, bob } = await setup();
+    await call("PUT", "/v1/orgs/acme/policy", {
+      token: bob,
+      body: { control: "auto", controlProjects: ["web"] },
+    });
+    const bobSocket = fakeSocket();
+    await relayRef.attach(await userId("bob"), bobSocket);
+    const task = await call("POST", "/v1/orgs/acme/tasks", {
+      token: ada,
+      body: { to: "bob", kind: "control", prompt: "refactor", project: "web" },
+    });
+    const id = task.body.id;
+
+    expect((await call("POST", `/v1/tasks/${id}/cancel`, { token: bob })).body.status).toBe(
+      "cancelled",
+    );
+    expect(bobSocket.frames.map((f) => f.event)).toContain("task.cancel");
+    expect((await call("POST", `/v1/tasks/${id}/cancel`, { token: bob })).status).toBe(409);
+    // A cancelled task takes no more progress from the node that was running it.
+    expect(
+      (await call("POST", `/v1/tasks/${id}/progress`, { token: bob, body: { status: "done" } }))
+        .status,
+    ).toBe(409);
+
+    const history = await call("GET", "/v1/orgs/acme/tasks", { token: bob });
+    expect(history.body.tasks[0]).toMatchObject({
+      id,
+      from: "ada",
+      to: "bob",
+      kind: "control",
+      status: "cancelled",
+    });
+    const members = await call("GET", "/v1/orgs/acme/members", { token: ada });
+    expect(members.body.members.find((m: any) => m.login === "bob").running).toBe(0);
+  });
+
   it("runs the human-in-the-loop handshake and relays progress", async () => {
     const { ada, bob } = await setup();
     await call("PUT", "/v1/orgs/acme/policy", { token: bob, body: { delegation: "ask" } });

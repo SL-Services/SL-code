@@ -23,14 +23,14 @@ Toutes les routes suivantes demandent `Authorization: Bearer <jeton de session>`
 
 ## Ce que fait le Hub
 
-| Besoin              | Routes                                                                                                                                                      |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Skills (`SKILL.md`) | `PUT /v1/orgs/:org/skills/:nom` (admin), `PUT /v1/orgs/:org/projects/:p/skills/:nom`, `GET /v1/orgs/:org/skills?project=`                                   |
-| Politiques          | `PUT /v1/orgs/:org/policy {peer?, qa, delegation: deny\|ask\|auto, hideGlobs?}`                                                                             |
-| Q&A et délégation   | `POST /v1/orgs/:org/tasks {to, kind: qa\|delegate, prompt, project}`, `POST /v1/tasks/:id/respond {accept}`, `GET /v1/tasks/:id`                            |
-| Relais temps réel   | WebSocket `/v1/ws`, première trame `{"auth": "<jeton>"}`                                                                                                    |
-| Revue de PR/MR      | `PUT /v1/orgs/:org/projects/:p/review {provider: github\|gitlab, reviewer?, autoApprove?}` renvoie l'URL et le secret du webhook à enregistrer sur le forge |
-| Expertise           | `PUT /v1/orgs/:org/projects/:p/expertise` (rapporté par chaque nœud), `GET /v1/orgs/:org/projects/:p/experts?path=`                                         |
+| Besoin              | Routes                                                                                                                                                                                                                                               |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Skills (`SKILL.md`) | `PUT /v1/orgs/:org/skills/:nom` (admin), `PUT /v1/orgs/:org/projects/:p/skills/:nom`, `GET /v1/orgs/:org/skills?project=`                                                                                                                            |
+| Politiques          | `PUT /v1/orgs/:org/policy {peer?, qa, delegation: deny\|ask\|auto, control: deny\|ask\|auto, controlProjects, hideGlobs?}`                                                                                                                           |
+| Q&A et délégation   | `POST /v1/orgs/:org/tasks {to, kind: qa\|delegate\|control, prompt, project, session?}`, `POST /v1/tasks/:id/respond {accept}`, `POST /v1/tasks/:id/cancel`, `GET /v1/tasks/:id`, `GET /v1/orgs/:org/tasks` (historique), `GET /v1/orgs/:org/policy` |
+| Relais temps réel   | WebSocket `/v1/ws`, première trame `{"auth": "<jeton>"}`                                                                                                                                                                                             |
+| Revue de PR/MR      | `PUT /v1/orgs/:org/projects/:p/review {provider: github\|gitlab, reviewer?, autoApprove?}` renvoie l'URL et le secret du webhook à enregistrer sur le forge                                                                                          |
+| Expertise           | `PUT /v1/orgs/:org/projects/:p/expertise` (rapporté par chaque nœud), `GET /v1/orgs/:org/projects/:p/experts?path=`                                                                                                                                  |
 
 ## Côté machine d'un membre
 
@@ -48,6 +48,31 @@ Les skills arrivent dans `~/.claude/skills/hub--<nom>/`. Les tâches déléguée
 
 ## Limites connues
 
+- Les skills se listent et se publient depuis le panneau latéral, bouton « Skills d'équipe » (nécessite `SL_HUB_ORG` ; les skills d'organisation demandent d'être admin). Les collègues les reçoivent à la prochaine synchronisation, toutes les 5 minutes.
+- L'envoi et le suivi des tâches se font dans le panneau latéral, entrée « Déléguer à un collègue » (nécessite `SL_HUB_ORG`). Les tâches envoyées ne sont suivies que jusqu'au redémarrage du serveur local.
 - Les offres de délégation s'acceptent dans l'application web (Réglages > Environnements, carte « Demandes d'équipe », et notification) ou via `POST /v1/tasks/:id/respond`. Pas encore sur mobile.
 - Le secret des webhooks est stocké en clair (la vérification de signature en a besoin).
 - Aucun test contre un vrai GitHub ou GitLab : les webhooks sont testés avec des événements simulés.
+
+## Prise de contrôle
+
+`kind: control` fait travailler l'agent d'un collègue **dans son propre checkout** (sans worktree), pour un seul projet. Trois garde-fous cumulés :
+
+- le propriétaire règle `control` (`deny`, `ask` : il valide chaque instruction, `auto`) et `controlProjects` (obligatoire) dans Réglages > Environnements, carte « Accès des collègues » ;
+- la machine du propriétaire doit aussi lister le projet dans `SL_HUB_CONTROL_PROJECTS` et dans `SL_HUB_REPOS` : la politique du Hub seule ne suffit jamais ;
+- le propriétaire (comme l'émetteur) peut arrêter la tâche à tout moment (`cancel`), ce qui tue le processus de l'agent.
+
+Les instructions d'une même `session` reprennent la même conversation de l'agent. L'exécution tourne dans le serveur local, donc continue écran verrouillé ; en mode `ask`, elle attend la validation du propriétaire. Les fichiers secrets (`hideGlobs`) sont interdits en lecture et en écriture. Ce n'est pas un bac à sable : l'agent peut lancer des commandes comme le propriétaire, n'activez `auto` que pour des collègues de confiance. Chaque instruction est conservée dans l'historique du Hub.
+
+## Piloter depuis Discord
+
+Le serveur local peut se brancher à un bot Discord (aucune dépendance, connexion sortante uniquement) :
+
+| Variable             | Rôle                                                                                   |
+| -------------------- | -------------------------------------------------------------------------------------- |
+| `SL_DISCORD_TOKEN`   | jeton du bot (portail développeurs Discord, aucun intent privilégié requis)            |
+| `SL_DISCORD_ALLOWED` | identifiants Discord autorisés à commander, séparés par des virgules (obligatoire)     |
+| `SL_DISCORD_CHANNEL` | salon des notifications (par défaut : message privé au premier identifiant autorisé)   |
+| `SL_DISCORD_GUILD`   | serveur où enregistrer les commandes tout de suite (sinon globales, parfois plus lent) |
+
+Sans `SL_DISCORD_ALLOWED`, rien ne démarre. Invitez le bot avec le scope `applications.commands` (et `bot` pour écrire dans un salon). Commandes : `/delegate`, `/control`, `/ask`, `/stop`, `/tasks`. Les demandes en attente arrivent avec les boutons **Accept** et **Refuse**, et chaque tâche envoyée est suivie dans le salon. Les politiques du Hub s'appliquent comme dans l'application ; le Vault n'est jamais exposé à Discord.

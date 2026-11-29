@@ -12,19 +12,22 @@ interface User {
 
 type Delegation = "deny" | "ask" | "auto";
 const DELEGATIONS = new Set<string>(["deny", "ask", "auto"]);
+const SLUG = /^[a-z0-9-]+$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const MAX_PROMPT = 32 * 1024;
 
 interface TaskRow {
   id: string;
   org_id: number;
   project: string | null;
-  kind: "qa" | "delegate";
+  kind: "qa" | "delegate" | "control";
   from_user: number;
   to_user: number;
   prompt: string;
   status: string;
   result: string | null;
   branch: string | null;
+  session: string | null;
 }
 
 const publicTask = (t: TaskRow) => ({
@@ -34,6 +37,7 @@ const publicTask = (t: TaskRow) => ({
   status: t.status,
   result: t.result,
   branch: t.branch,
+  session: t.session,
 });
 
 /** Delegation and Q&A between members: policy checks, the HITL handshake, and relaying. */
@@ -51,12 +55,24 @@ export function createTasks(deps: { readonly db: Db; readonly relay: Relay }) {
 
   /** The owner's most specific rule for this peer, falling back to the org default, then to deny. */
   const policyFor = async (ownerId: number, orgId: number, peerId: number) =>
-    (await one<{ qa: boolean; delegation: Delegation; hide_globs: Array<string> }>(
-      `SELECT qa, delegation, hide_globs FROM policies
+    (await one<{
+      qa: boolean;
+      delegation: Delegation;
+      control: Delegation;
+      control_projects: Array<string>;
+      hide_globs: Array<string>;
+    }>(
+      `SELECT qa, delegation, control, control_projects, hide_globs FROM policies
        WHERE owner_id = $1 AND org_id = $2 AND (peer_id = $3 OR peer_id IS NULL)
        ORDER BY peer_id NULLS LAST LIMIT 1`,
       [ownerId, orgId, peerId],
-    )) ?? { qa: false, delegation: "deny" as const, hide_globs: [] };
+    )) ?? {
+      qa: false,
+      delegation: "deny" as const,
+      control: "deny" as const,
+      control_projects: [],
+      hide_globs: [],
+    };
 
   const setStatus = (
     id: string,
@@ -74,6 +90,7 @@ export function createTasks(deps: { readonly db: Db; readonly relay: Relay }) {
     kind: task.kind,
     project: task.project,
     prompt: task.prompt,
+    session: task.session,
     hideGlobs,
   });
 
@@ -81,10 +98,25 @@ export function createTasks(deps: { readonly db: Db; readonly relay: Relay }) {
     async putPolicy(
       me: User,
       orgId: number,
-      body: { peer?: string; qa?: boolean; delegation?: string; hideGlobs?: Array<string> },
+      body: {
+        peer?: string;
+        qa?: boolean;
+        delegation?: string;
+        control?: string;
+        controlProjects?: Array<string>;
+        hideGlobs?: Array<string>;
+      },
     ) {
       const delegation = body.delegation ?? "deny";
       if (!DELEGATIONS.has(delegation)) return fail(400, "delegation must be deny, ask or auto");
+      const control = body.control ?? "deny";
+      if (!DELEGATIONS.has(control)) return fail(400, "control must be deny, ask or auto");
+      const controlProjects = body.controlProjects ?? [];
+      if (!controlProjects.every((project) => SLUG.test(project)))
+        return fail(400, "controlProjects must be project names");
+      // Control with no project to act in would grant nothing, so it is refused as a mistake.
+      if (control !== "deny" && controlProjects.length === 0)
+        return fail(400, "control needs at least one project");
       let peerId: number | null = null;
       if (body.peer !== undefined) {
         const peer = await userByLogin(orgId, body.peer);
@@ -92,11 +124,21 @@ export function createTasks(deps: { readonly db: Db; readonly relay: Relay }) {
         peerId = peer.id;
       }
       await db.query(
-        `INSERT INTO policies (owner_id, org_id, peer_id, qa, delegation, hide_globs)
-         VALUES ($1, $2, $3, $4, $5, COALESCE($6::text[], ARRAY['**/.env*', '**/*.pem', '**/*.key']))
+        `INSERT INTO policies (owner_id, org_id, peer_id, qa, delegation, control, control_projects, hide_globs)
+         VALUES ($1, $2, $3, $4, $5, $6, $7::text[], COALESCE($8::text[], ARRAY['**/.env*', '**/*.pem', '**/*.key']))
          ON CONFLICT (owner_id, org_id, COALESCE(peer_id, 0))
-         DO UPDATE SET qa = EXCLUDED.qa, delegation = EXCLUDED.delegation, hide_globs = EXCLUDED.hide_globs`,
-        [me.id, orgId, peerId, body.qa ?? false, delegation, body.hideGlobs ?? null],
+         DO UPDATE SET qa = EXCLUDED.qa, delegation = EXCLUDED.delegation, control = EXCLUDED.control,
+           control_projects = EXCLUDED.control_projects, hide_globs = EXCLUDED.hide_globs`,
+        [
+          me.id,
+          orgId,
+          peerId,
+          body.qa ?? false,
+          delegation,
+          control,
+          controlProjects,
+          body.hideGlobs ?? null,
+        ],
       );
       return json(200, { ok: true });
     },
@@ -104,10 +146,10 @@ export function createTasks(deps: { readonly db: Db; readonly relay: Relay }) {
     async create(
       me: User,
       orgId: number,
-      body: { to?: string; kind?: string; prompt?: string; project?: string },
+      body: { to?: string; kind?: string; prompt?: string; project?: string; session?: string },
     ) {
-      if (body.kind !== "qa" && body.kind !== "delegate")
-        return fail(400, "kind must be qa or delegate");
+      if (body.kind !== "qa" && body.kind !== "delegate" && body.kind !== "control")
+        return fail(400, "kind must be qa, delegate or control");
       if (!body.prompt || body.prompt.length > MAX_PROMPT)
         return fail(400, "prompt required (max 32 KB)");
       if (!body.to) return fail(400, "to required");
@@ -120,10 +162,20 @@ export function createTasks(deps: { readonly db: Db; readonly relay: Relay }) {
       if (body.kind === "delegate" && policy.delegation === "deny") {
         return fail(403, "recipient does not accept delegated tasks");
       }
-      const needsApproval = body.kind === "delegate" && policy.delegation === "ask";
+      if (body.kind === "control") {
+        if (policy.control === "deny") return fail(403, "recipient does not allow control");
+        // Control is bound to a project the owner named: nothing else of theirs is in reach.
+        if (!body.project || !policy.control_projects.includes(body.project))
+          return fail(403, "recipient does not allow control of this project");
+      }
+      const needsApproval =
+        (body.kind === "delegate" && policy.delegation === "ask") ||
+        (body.kind === "control" && policy.control === "ask");
+      const session = body.session !== undefined && UUID.test(body.session) ? body.session : null;
       const task = (await one<TaskRow>(
-        `INSERT INTO tasks (org_id, project, kind, from_user, to_user, prompt, status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+        `INSERT INTO tasks (org_id, project, kind, from_user, to_user, prompt, status, session)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, CASE WHEN $3 = 'control' THEN COALESCE($8::uuid, gen_random_uuid()) END)
+         RETURNING *`,
         [
           orgId,
           body.project ?? null,
@@ -132,6 +184,7 @@ export function createTasks(deps: { readonly db: Db; readonly relay: Relay }) {
           target.id,
           body.prompt,
           needsApproval ? "offered" : "accepted",
+          session,
         ],
       ))!;
       await relay.publish(target.id, needsApproval ? "task.offered" : "task.run", {
@@ -153,6 +206,69 @@ export function createTasks(deps: { readonly db: Db; readonly relay: Relay }) {
         await relay.publish(me.id, "task.run", { ...runPayload(task, policy.hide_globs) });
       }
       return json(200, { id: taskId, status });
+    },
+
+    /** Either side may stop a task that has not finished; the executing node kills its agent. */
+    async cancel(me: User, taskId: string) {
+      const task = await one<TaskRow>("SELECT * FROM tasks WHERE id = $1", [taskId]);
+      if (task === undefined || (task.to_user !== me.id && task.from_user !== me.id)) {
+        return fail(404, "task not found");
+      }
+      if (!["offered", "accepted", "running"].includes(task.status))
+        return fail(409, `task is ${task.status}`);
+      await setStatus(taskId, "cancelled");
+      await relay.publish(task.to_user, "task.cancel", { taskId });
+      await relay.publish(task.from_user, "task.update", { taskId, status: "cancelled" });
+      return json(200, { id: taskId, status: "cancelled" });
+    },
+
+    /** This user's side of the record: what they sent and what ran for them or on their machine. */
+    async history(me: User, orgId: number) {
+      const rows = (
+        await db.query<TaskRow & { from_login: string; to_login: string; created_at: Date }>(
+          `SELECT t.*, f.login AS from_login, r.login AS to_login FROM tasks t
+           JOIN users f ON f.id = t.from_user JOIN users r ON r.id = t.to_user
+           WHERE t.org_id = $1 AND (t.from_user = $2 OR t.to_user = $2)
+           ORDER BY t.created_at DESC LIMIT 50`,
+          [orgId, me.id],
+        )
+      ).rows;
+      return json(200, {
+        tasks: rows.map((t) => ({
+          ...publicTask(t),
+          from: t.from_login,
+          to: t.to_login,
+          prompt: t.prompt,
+          createdAt: new Date(t.created_at).toISOString(),
+        })),
+      });
+    },
+
+    /** The rules this user set, so a client can show and edit them. */
+    async policies(me: User, orgId: number) {
+      const rows = (
+        await db.query<{
+          peer: string | null;
+          qa: boolean;
+          delegation: Delegation;
+          control: Delegation;
+          control_projects: Array<string>;
+        }>(
+          `SELECT u.login AS peer, p.qa, p.delegation, p.control, p.control_projects
+           FROM policies p LEFT JOIN users u ON u.id = p.peer_id
+           WHERE p.owner_id = $1 AND p.org_id = $2 ORDER BY u.login NULLS FIRST`,
+          [me.id, orgId],
+        )
+      ).rows;
+      return json(200, {
+        policies: rows.map((p) => ({
+          peer: p.peer,
+          qa: p.qa,
+          delegation: p.delegation,
+          control: p.control,
+          controlProjects: p.control_projects,
+        })),
+      });
     },
 
     /** From the executing node: streamed chunks are relayed live, status changes are durable. */
@@ -187,8 +303,14 @@ export function createTasks(deps: { readonly db: Db; readonly relay: Relay }) {
     /** Offers still waiting for this user's answer, so a node can show them after a restart. */
     async pending(me: User) {
       const rows = (
-        await db.query<{ id: string; from: string; project: string | null; prompt: string }>(
-          `SELECT t.id, u.login AS "from", t.project, t.prompt FROM tasks t
+        await db.query<{
+          id: string;
+          from: string;
+          kind: string;
+          project: string | null;
+          prompt: string;
+        }>(
+          `SELECT t.id, u.login AS "from", t.kind, t.project, t.prompt FROM tasks t
            JOIN users u ON u.id = t.from_user
            WHERE t.to_user = $1 AND t.status = 'offered' ORDER BY t.created_at`,
           [me.id],
@@ -198,6 +320,7 @@ export function createTasks(deps: { readonly db: Db; readonly relay: Relay }) {
         offers: rows.map((r) => ({
           taskId: r.id,
           from: r.from,
+          kind: r.kind,
           project: r.project,
           prompt: r.prompt,
         })),

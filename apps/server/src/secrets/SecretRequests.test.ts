@@ -829,3 +829,64 @@ it.effect("a pasted secret is refused without a secrets directory", () =>
     }),
   ),
 );
+
+it.effect("the vault keeps a generated or copied value for the user and nowhere else", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "vault-test-" });
+    const source = path.join(directory, "agent-made.txt");
+    yield* fs.writeFileString(source, "s3cr3t-from-file\n");
+    yield* withService(
+      ({ service, dispatched }) =>
+        Effect.gen(function* () {
+          const generated = yield* service.vaultShare({
+            threadId,
+            label: "DB admin",
+            note: "staging",
+            source: { generate: { length: 24, symbols: false } },
+          });
+          const password = yield* service.vaultReveal(generated.id);
+          assert.match(password, /^[A-Za-z0-9]{24}$/);
+
+          const copied = yield* service.vaultShare({
+            threadId,
+            label: "Deploy key",
+            source: { file: source },
+          });
+          assert.equal(yield* service.vaultReveal(copied.id), "s3cr3t-from-file");
+          // The agent's own file is left for the agent to remove.
+          assert.isTrue(yield* fs.exists(source));
+
+          // The store writes one `<name>.bin` per secret; the list reads those names.
+          for (const { id } of [generated, copied]) {
+            yield* fs.writeFileString(path.join(directory, `vault-${id}.bin`), "");
+          }
+          const entries = yield* service.vaultList;
+          assert.deepEqual(entries.map((entry) => entry.label).toSorted(), [
+            "DB admin",
+            "Deploy key",
+          ]);
+          assert.isFalse(JSON.stringify(entries).includes(password));
+          // No card, no thread record: the conversation never hears of it.
+          assert.deepEqual(dispatched, []);
+
+          yield* service.vaultDelete(generated.id);
+          assert.equal(
+            (yield* service.vaultReveal(generated.id).pipe(Effect.flip)).reason,
+            "not_found",
+          );
+          assert.equal(
+            (yield* service.vaultReveal("../etc/passwd").pipe(Effect.flip)).reason,
+            "not_found",
+          );
+
+          const missing = yield* service
+            .vaultShare({ threadId, label: "x", source: { file: path.join(directory, "nope") } })
+            .pipe(Effect.flip);
+          assert.equal(missing.reason, "source_unreadable");
+        }),
+      { directory },
+    );
+  }).pipe(Effect.provide(NodeServices.layer)),
+);

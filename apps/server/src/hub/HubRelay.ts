@@ -48,6 +48,7 @@ export const layerHubRelay = Layer.effectDiscard(
       SL_HUB_TOKEN: token,
       SL_HUB_REPOS: repoMapRaw,
       SL_HUB_ORG: org,
+      SL_HUB_CONTROL_PROJECTS: controlProjectsRaw,
     } = process.env;
     if (!hubUrl || !token) return;
 
@@ -55,6 +56,16 @@ export const layerHubRelay = Layer.effectDiscard(
     const scope = yield* Scope.Scope;
     const base = hubUrl.replace(/\/$/, "");
     const repos = parseRepoMap(repoMapRaw);
+    // A second, local opt-in: the Hub's policy alone never lets a teammate into a checkout here.
+    const controlProjects = new Set(
+      (controlProjectsRaw ?? "")
+        .split(",")
+        .map((name) => name.trim())
+        .filter(Boolean),
+    );
+    // Control instructions of one session resume the same agent conversation.
+    const agentSessions = new Map<string, string>();
+    const running = new Map<string, Fiber.Fiber<unknown, unknown>>();
     const offers = yield* HubOffers;
     const projects = yield* ProjectService;
     const pullRequests = yield* PullRequestService;
@@ -128,6 +139,12 @@ export const layerHubRelay = Layer.effectDiscard(
           result: `no local checkout mapped for project ${task.project ?? "(none)"}`,
         });
       }
+      if (task.kind === "control" && !controlProjects.has(task.project ?? "")) {
+        return yield* progress(task.taskId, {
+          status: "failed",
+          result: `control of ${task.project ?? "(none)"} is not enabled on this machine`,
+        });
+      }
       yield* progress(task.taskId, { status: "running" });
 
       // The agent's output callback is synchronous, so events cross to the poster through a queue.
@@ -143,9 +160,11 @@ export const layerHubRelay = Layer.effectDiscard(
           }
         }),
       );
+      const resume = task.session ? agentSessions.get(task.session) : undefined;
       const outcome = yield* runTask({
         task,
         repoDir,
+        ...(resume === undefined ? {} : { resume }),
         onEvent: (event: AgentEvent) => {
           if (event.type === "text") Queue.offerUnsafe(chunks, event.text);
           else if (event.type === "tool") Queue.offerUnsafe(chunks, `[tool: ${event.name}]`);
@@ -153,7 +172,9 @@ export const layerHubRelay = Layer.effectDiscard(
       });
       Queue.offerUnsafe(chunks, null);
       yield* Fiber.join(poster);
-      yield* progress(task.taskId, outcome);
+      if (task.session && outcome.sessionId) agentSessions.set(task.session, outcome.sessionId);
+      const { sessionId: _sessionId, ...report } = outcome;
+      yield* progress(task.taskId, report);
     });
 
     const session = Effect.gen(function* () {
@@ -173,13 +194,33 @@ export const layerHubRelay = Layer.effectDiscard(
         frame = yield* Queue.take(frames)
       ) {
         if (frame.event === "task.run") {
-          yield* offers.remove((frame.payload as HubTask).taskId);
-          yield* execute(frame.payload as HubTask).pipe(
+          const task = frame.payload as HubTask;
+          yield* offers.markRunning({
+            taskId: task.taskId,
+            kind: task.kind,
+            project: task.project,
+            from: frame.payload.from,
+          });
+          yield* offers.remove(task.taskId);
+          const fiber = yield* execute(task).pipe(
             Effect.catchCause((cause) =>
-              Effect.logWarning("hub task failed", { cause: Cause.pretty(cause) }),
+              Cause.hasInterruptsOnly(cause)
+                ? Effect.void
+                : Effect.logWarning("hub task failed", { cause: Cause.pretty(cause) }),
+            ),
+            Effect.ensuring(
+              Effect.andThen(
+                Effect.sync(() => running.delete(task.taskId)),
+                offers.unmarkRunning(task.taskId),
+              ),
             ),
             Effect.forkIn(scope),
           );
+          running.set(task.taskId, fiber);
+        } else if (frame.event === "task.cancel") {
+          // Stopping the fiber closes the agent's process with it.
+          const fiber = running.get(frame.payload.taskId);
+          if (fiber !== undefined) yield* Fiber.interrupt(fiber);
         } else if (frame.event === "review.request") {
           const request = frame.payload as ReviewRequest;
           yield* review(request).pipe(
@@ -188,10 +229,15 @@ export const layerHubRelay = Layer.effectDiscard(
             ),
             Effect.forkIn(scope),
           );
+        } else if (frame.event === "task.update") {
+          yield* offers.updateSent(frame.payload.taskId, frame.payload);
+        } else if (frame.event === "task.chunk") {
+          yield* offers.appendSentOutput(frame.payload.taskId, frame.payload.chunk);
         } else if (frame.event === "task.offered") {
           yield* offers.add({
             taskId: frame.payload.taskId,
             from: frame.payload.from,
+            kind: frame.payload.kind,
             project: frame.payload.project ?? null,
             prompt: frame.payload.prompt,
           });

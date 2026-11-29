@@ -6,6 +6,8 @@ import {
   CommandId,
   SecretRef,
   SecretRequestError,
+  VaultError,
+  type VaultEntry,
   type OrchestrationV2TurnItem,
   type ProjectId,
   type SecretReference,
@@ -16,6 +18,7 @@ import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretReso
 
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Mac from "effect/crypto/Mac";
 import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";
@@ -37,6 +40,37 @@ const REF_PATTERN = /^secret-ref:[0-9a-f]{32}$/;
 const SECRET_REF_TTL_MS = 24 * 60 * 60 * 1000;
 const STORE_NAME_PATTERN = /^(secret-request-[0-9a-f]{32})\.bin$/;
 const FILE_NAME_PATTERN = /^[0-9a-f]{32}(\.partial)?$/;
+
+const VAULT_NAME_PATTERN = /^(vault-[0-9a-f]{32})\.bin$/;
+const VAULT_ID_PATTERN = /^[0-9a-f]{32}$/;
+const MAX_VAULT_BYTES = 16 * 1024;
+const PASSWORD_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+const PASSWORD_SYMBOLS = "!#$%&*+-=?@^_";
+
+/** Unbiased pick from the OS random source, so a generated password is as strong as it looks. */
+function randomPassword(length: number, symbols: boolean): string {
+  const alphabet = symbols ? `${PASSWORD_LETTERS}${PASSWORD_SYMBOLS}` : PASSWORD_LETTERS;
+  const limit = 256 - (256 % alphabet.length);
+  let out = "";
+  while (out.length < length) {
+    for (const byte of crypto.getRandomValues(new Uint8Array(length * 2))) {
+      if (byte < limit && out.length < length) out += alphabet[byte % alphabet.length];
+    }
+  }
+  return out;
+}
+
+const VaultStored = Schema.fromJsonString(
+  Schema.Struct({
+    label: Schema.String,
+    note: Schema.NullOr(Schema.String),
+    threadId: Schema.NullOr(Schema.String),
+    createdAt: Schema.String,
+    value: Schema.String,
+  }),
+);
+const encodeVault = Schema.encodeEffect(VaultStored);
+const decodeVault = Schema.decodeUnknownOption(VaultStored);
 
 const StoredSecret = Schema.fromJsonString(
   Schema.Struct({ projectId: Schema.String, value: Schema.String, savedAt: Schema.Number }),
@@ -89,6 +123,21 @@ export class SecretRequests extends Context.Service<
       { readonly file: string } | { readonly files: { readonly [name: string]: string } },
       SecretRequestError
     >;
+    /**
+     * Sets a value aside for the user alone, outside the thread and the agent's context. The
+     * server makes the value itself (`generate`) or copies a file the agent wrote (`file`).
+     */
+    readonly vaultShare: (input: {
+      readonly threadId: ThreadId;
+      readonly label: string;
+      readonly note?: string | undefined;
+      readonly source:
+        | { readonly generate: { readonly length: number; readonly symbols: boolean } }
+        | { readonly file: string };
+    }) => Effect.Effect<{ readonly id: string }, VaultError>;
+    readonly vaultList: Effect.Effect<ReadonlyArray<VaultEntry>, VaultError>;
+    readonly vaultReveal: (id: string) => Effect.Effect<string, VaultError>;
+    readonly vaultDelete: (id: string) => Effect.Effect<void, VaultError>;
     /** Writes a secret the user pasted in chat to an owner-only file and returns its path. */
     readonly savePasted: (input: {
       readonly threadId: ThreadId;
@@ -398,6 +447,90 @@ const make = Effect.gen(function* () {
     }).pipe(consumeLock.withPermits(1));
   });
 
+  const vaultName = (id: string) => `vault-${id}`;
+  const readVault = (id: string) =>
+    VAULT_ID_PATTERN.test(id)
+      ? store.get(vaultName(id)).pipe(
+          Effect.mapError(() => new VaultError({ reason: "store_failed" })),
+          Effect.flatMap((bytes) =>
+            Effect.fromOption(
+              Option.flatMap(bytes, (found) => decodeVault(new TextDecoder().decode(found))),
+            ).pipe(Effect.mapError(() => new VaultError({ reason: "not_found" }))),
+          ),
+        )
+      : Effect.fail(new VaultError({ reason: "not_found" }));
+
+  const vaultShare: SecretRequests["Service"]["vaultShare"] = Effect.fn(
+    "SecretRequests.vaultShare",
+  )(function* (input) {
+    const { source } = input;
+    const readFile = Effect.fn("SecretRequests.vaultReadFile")(function* (file: string) {
+      const { size } = yield* fileSystem.stat(file);
+      if (Number(size) > MAX_VAULT_BYTES) {
+        return yield* new VaultError({ reason: "source_too_large" });
+      }
+      // The agent's own file stays where it is: removing it is the agent's job.
+      return (yield* fileSystem.readFileString(file)).trimEnd();
+    });
+    const value =
+      "generate" in source
+        ? randomPassword(source.generate.length, source.generate.symbols)
+        : yield* readFile(source.file).pipe(
+            Effect.catchTags({
+              PlatformError: () => Effect.fail(new VaultError({ reason: "source_unreadable" })),
+            }),
+          );
+    if (value === "") return yield* new VaultError({ reason: "source_unreadable" });
+    const id = Hex.encode(crypto.getRandomValues(new Uint8Array(16)));
+    const createdAt = DateTime.formatIso(yield* DateTime.now);
+    const encoded = yield* encodeVault({
+      label: input.label,
+      note: input.note ?? null,
+      threadId: input.threadId,
+      createdAt,
+      value,
+    }).pipe(Effect.orDie);
+    yield* store
+      .set(vaultName(id), new TextEncoder().encode(encoded))
+      .pipe(Effect.mapError(() => new VaultError({ reason: "store_failed" })));
+    return { id };
+  });
+
+  const vaultList: SecretRequests["Service"]["vaultList"] = Effect.gen(function* () {
+    if (store.directory === undefined) return [];
+    const names = (yield* fileSystem.readDirectory(store.directory)).flatMap((file) => {
+      const match = VAULT_NAME_PATTERN.exec(file);
+      return match?.[1] === undefined ? [] : [match[1].slice("vault-".length)];
+    });
+    const entries: Array<VaultEntry> = [];
+    for (const id of names) {
+      const stored = yield* readVault(id).pipe(Effect.option);
+      if (Option.isSome(stored)) {
+        const { label, note, threadId, createdAt } = stored.value;
+        entries.push({ id, label, note, threadId, createdAt });
+      }
+    }
+    return entries.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }).pipe(
+    Effect.mapError(() => new VaultError({ reason: "store_failed" })),
+    Effect.withSpan("SecretRequests.vaultList"),
+  );
+
+  const vaultReveal: SecretRequests["Service"]["vaultReveal"] = Effect.fn(
+    "SecretRequests.vaultReveal",
+  )(function* (id) {
+    return (yield* readVault(id)).value;
+  });
+
+  const vaultDelete: SecretRequests["Service"]["vaultDelete"] = Effect.fn(
+    "SecretRequests.vaultDelete",
+  )(function* (id) {
+    yield* readVault(id);
+    yield* store
+      .remove(vaultName(id))
+      .pipe(Effect.mapError(() => new VaultError({ reason: "store_failed" })));
+  });
+
   const sweepExpired = Effect.gen(function* () {
     if (store.directory === undefined) return;
     const now = yield* Clock.currentTimeMillis;
@@ -444,7 +577,17 @@ const make = Effect.gen(function* () {
     Effect.forkScoped,
   );
 
-  return SecretRequests.of({ answer, savedRef, consume, saveToFile, savePasted });
+  return SecretRequests.of({
+    answer,
+    savedRef,
+    consume,
+    saveToFile,
+    savePasted,
+    vaultShare,
+    vaultList,
+    vaultReveal,
+    vaultDelete,
+  });
 });
 
 export const layer = Layer.effect(SecretRequests, make);

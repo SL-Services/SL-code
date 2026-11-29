@@ -25,3 +25,11 @@ When an agent calls `request_secret`, T3 Code displays a private card in the thr
 
 - Enter a value (or pick a 1Password reference if configured and permitted) and click **Save securely**, or **Decline**.
 - Values never appear in conversation history. For T3 tools, the secret is passed directly without exposing it to the agent; for shell commands, the card tells you that the value is written to a private temporary file readable by the agent's commands for ~24 hours.
+
+## When an agent sets a value aside for you
+
+When an agent makes something you need to keep, such as a generated password, it calls `t3_vault_share` and the value lands in the **Vault** (sidebar), not in the conversation.
+
+- The server makes the value itself or copies a file the agent wrote, so the agent never sees it and no thread records it. The agent can only tell you what it is for.
+- **Reveal** shows the value for 30 seconds; **Copy** puts it on the clipboard without showing it; **Delete** removes it for good.
+- Entries live in the server's owner-only secret store, per environment. The Vault shows the first connected environment.
