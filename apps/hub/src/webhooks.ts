@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import * as NodeCrypto from "node:crypto";
 
 import type { Db } from "./db.ts";
 import type { Relay } from "./relay.ts";
@@ -26,7 +26,7 @@ interface Hook {
 const safeEqual = (a: string, b: string) => {
   const left = Buffer.from(a);
   const right = Buffer.from(b);
-  return left.length === right.length && timingSafeEqual(left, right);
+  return left.length === right.length && NodeCrypto.timingSafeEqual(left, right);
 };
 
 const GITHUB_ACTIONS = new Set(["opened", "synchronize", "reopened", "ready_for_review"]);
@@ -85,7 +85,7 @@ export function createWebhooks(deps: { readonly db: Db; readonly relay: Relay })
       hook.provider === "github"
         ? safeEqual(
             req.headers.get("x-hub-signature-256") ?? "",
-            `sha256=${createHmac("sha256", hook.secret).update(raw).digest("hex")}`,
+            `sha256=${NodeCrypto.createHmac("sha256", hook.secret).update(raw).digest("hex")}`,
           )
         : safeEqual(req.headers.get("x-gitlab-token") ?? "", hook.secret);
     if (!authentic) return fail(401, "invalid signature");

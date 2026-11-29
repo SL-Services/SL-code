@@ -1,4 +1,4 @@
-import { createServer } from "node:http";
+import * as NodeHttp from "node:http";
 import pg from "pg";
 import { WebSocketServer } from "ws";
 
@@ -22,7 +22,7 @@ const relay = createRelay(db);
 const { handle, authenticate } = createHub({ db, github: githubApi, relay });
 const port = Number(process.env.PORT ?? 8787);
 
-const server = createServer(async (req, res) => {
+const server = NodeHttp.createServer(async (req, res) => {
   const chunks: Array<Buffer> = [];
   for await (const chunk of req) chunks.push(chunk as Buffer);
   const hasBody = req.method !== "GET" && req.method !== "HEAD";

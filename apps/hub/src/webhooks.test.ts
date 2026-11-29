@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import * as NodeCrypto from "node:crypto";
 
 import { PGlite } from "@electric-sql/pglite";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
@@ -90,7 +90,7 @@ const deliver = (url: string, headers: Record<string, string>, body: unknown) =>
 
 const signed = (secret: string, body: unknown, event = "pull_request") => ({
   "x-github-event": event,
-  "x-hub-signature-256": `sha256=${createHmac("sha256", secret).update(JSON.stringify(body)).digest("hex")}`,
+  "x-hub-signature-256": `sha256=${NodeCrypto.createHmac("sha256", secret).update(JSON.stringify(body)).digest("hex")}`,
 });
 
 const listen = async (login: string) => {

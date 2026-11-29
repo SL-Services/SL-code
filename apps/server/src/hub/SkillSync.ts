@@ -16,7 +16,7 @@ export interface HubSkill {
 }
 
 // Prefix marks directories this sync owns; anything else in the skills dir is left alone.
-export const HUB_SKILL_PREFIX = "hub--";
+const HUB_SKILL_PREFIX = "hub--";
 
 /**
  * Mirrors Hub skills into a Claude Code skills directory (`<dir>/<name>/SKILL.md`),

@@ -1,22 +1,15 @@
 // @effect-diagnostics nodeBuiltinImport:off processEnvInEffect:off -- the test builds a real repo and a fake CLI on disk.
-import { execFileSync } from "node:child_process";
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import * as NodeChildProcess from "node:child_process";
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
-import { layer as processRunnerLayer, ProcessRunner } from "../processRunner.ts";
+import { layer as processRunnerLayer } from "../processRunner.ts";
 import {
   claudeArgs,
   parseStreamLine,
@@ -38,8 +31,8 @@ const task = (over: Partial<HubTask> = {}): HubTask => ({
 
 // A stand-in for the `claude` CLI: writes a file in its cwd and prints stream-json.
 function fakeClaude(dir: string) {
-  const file = join(dir, "claude");
-  writeFileSync(
+  const file = NodePath.join(dir, "claude");
+  NodeFS.writeFileSync(
     file,
     `#!/bin/sh
 echo "$@" > args.txt
@@ -49,21 +42,22 @@ echo '{"type":"assistant","message":{"content":[{"type":"text","text":"working"}
 echo '{"type":"result","result":"all done","is_error":false}'
 `,
   );
-  chmodSync(file, 0o755);
+  NodeFS.chmodSync(file, 0o755);
   return file;
 }
 
 function makeRepo() {
-  const root = mkdtempSync(join(tmpdir(), "sl-task-"));
-  const repo = join(root, "repo");
-  mkdirSync(repo);
-  const git = (...args: Array<string>) => execFileSync("git", args, { cwd: repo, stdio: "pipe" });
+  const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "sl-task-"));
+  const repo = NodePath.join(root, "repo");
+  NodeFS.mkdirSync(repo);
+  const git = (...args: Array<string>) =>
+    NodeChildProcess.execFileSync("git", args, { cwd: repo, stdio: "pipe" });
   git("init", "-q", "-b", "main");
-  writeFileSync(join(repo, "a.txt"), "a");
+  NodeFS.writeFileSync(NodePath.join(repo, "a.txt"), "a");
   // Plumbing commands run no hooks, so the fixture does not depend on the machine's git setup.
   git("add", ".");
   const tree = git("write-tree").toString().trim();
-  const commit = execFileSync("git", ["commit-tree", tree, "-m", "init"], {
+  const commit = NodeChildProcess.execFileSync("git", ["commit-tree", tree, "-m", "init"], {
     cwd: repo,
     stdio: "pipe",
     env: {
@@ -122,16 +116,16 @@ describe("runTask", () => {
         onEvent: (e) => events.push(e),
       });
 
-      const worktree = join(root, ".sl-agent-tasks", `repo-${task().taskId}`);
+      const worktree = NodePath.join(root, ".sl-agent-tasks", `repo-${task().taskId}`);
       expect(outcome).toMatchObject({
         status: "done",
         branch: `agent-task/${task().taskId}`,
       });
       expect(outcome.result.startsWith("all done")).toBe(true);
-      expect(existsSync(join(worktree, "made.txt"))).toBe(true);
+      expect(NodeFS.existsSync(NodePath.join(worktree, "made.txt"))).toBe(true);
       expect(events.map((e) => e.type)).toEqual(["text", "tool", "result"]);
-      expect(existsSync(join(repo, "made.txt"))).toBe(false); // owner's checkout untouched
-      expect(readFileSync(join(worktree, "env.txt"), "utf8").trim()).toBe("key="); // subscription auth
+      expect(NodeFS.existsSync(NodePath.join(repo, "made.txt"))).toBe(false); // owner's checkout untouched
+      expect(NodeFS.readFileSync(NodePath.join(worktree, "env.txt"), "utf8").trim()).toBe("key="); // subscription auth
       // Either the work is committed on its branch, or a local git rule refused and the result says so.
       const subject = git("log", "-1", "--format=%s", `agent-task/${task().taskId}`)
         .toString()

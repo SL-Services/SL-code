@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import * as NodeCrypto from "node:crypto";
 
 import type { Db } from "./db.ts";
 import type { GithubApi } from "./github.ts";
@@ -10,7 +10,7 @@ const SESSION_DAYS = 30;
 const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const MAX_SKILL_BYTES = 64 * 1024;
 
-const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
+const sha256 = (text: string) => NodeCrypto.createHash("sha256").update(text).digest("hex");
 
 interface Caller {
   readonly id: number;
@@ -101,7 +101,7 @@ export function createHub(deps: {
     const gh = await github.user(token);
     if (gh === null) return fail(401, "invalid GitHub token");
     const userId = await upsertUser(gh);
-    const session = randomBytes(32).toString("base64url");
+    const session = NodeCrypto.randomBytes(32).toString("base64url");
     const expires = new Date(now().getTime() + SESSION_DAYS * 86_400_000);
     await db.query("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)", [
       sha256(session),
@@ -272,7 +272,7 @@ export function createHub(deps: {
         [
           project.id,
           body.provider,
-          randomBytes(24).toString("hex"),
+          NodeCrypto.randomBytes(24).toString("hex"),
           reviewerId,
           body.autoApprove === true,
         ],

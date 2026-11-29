@@ -1,8 +1,4 @@
-import * as Effect from "effect/Effect";
-
-import { ProcessRunner } from "../processRunner.ts";
-
-export interface Expert {
+interface Expert {
   readonly name: string;
   readonly email: string;
   readonly commits: number;
@@ -19,19 +15,3 @@ export const parseShortlog = (text: string): ReadonlyArray<Expert> =>
         : [{ commits: Number(match[1]), name: match[2]!, email: match[3]! }];
     })
     .toSorted((a, b) => b.commits - a.commits);
-
-/** Authors ranked by commits touching `relativePath` (whole repo when omitted). */
-export const expertsForPath = Effect.fnUntraced(function* (input: {
-  readonly cwd: string;
-  readonly relativePath?: string;
-  readonly limit?: number;
-}) {
-  const runner = yield* ProcessRunner;
-  const result = yield* runner.run({
-    command: "git",
-    args: ["shortlog", "-sne", "HEAD", ...(input.relativePath ? ["--", input.relativePath] : [])],
-    cwd: input.cwd,
-    timeout: "10 seconds",
-  });
-  return result.code === 0 ? parseShortlog(result.stdout).slice(0, input.limit ?? 3) : [];
-});

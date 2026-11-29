@@ -19,7 +19,7 @@ interface Frame {
 }
 
 /** Maps a Hub project name to this machine's checkout. */
-export const parseRepoMap = (raw: string | undefined): Readonly<Record<string, string>> => {
+const parseRepoMap = (raw: string | undefined): Readonly<Record<string, string>> => {
   try {
     const parsed = JSON.parse(raw ?? "{}");
     return typeof parsed === "object" && parsed !== null ? parsed : {};
@@ -33,11 +33,9 @@ const sendJson = (ws: WebSocket, value: unknown) => ws.send(JSON.stringify(value
 const MAX_BACKOFF = Duration.seconds(30);
 
 /**
- * The local agent's side of the Hub relay. Opt-in via SL_HUB_URL and SL_HUB_TOKEN, plus
- * SL_HUB_REPOS, a JSON object mapping project names to local checkouts.
- * shortcut: env-only config; replace with server settings and match projects by repository URL.
- * Offers that need a human decision are only logged for now: accept or refuse through the Hub API
- * (POST /v1/tasks/:id/respond) until the T3 Code UI surfaces them.
+ * The local agent's side of the Hub relay. Opt-in via SL_HUB_URL, SL_HUB_TOKEN and SL_HUB_REPOS
+ * (JSON: project name to local checkout). Offers needing a human are only logged: answer them
+ * through POST /v1/tasks/:id/respond until the UI shows them.
  */
 export const layerHubRelay = Layer.effectDiscard(
   Effect.gen(function* () {

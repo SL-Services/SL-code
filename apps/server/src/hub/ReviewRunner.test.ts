@@ -1,7 +1,7 @@
 // @effect-diagnostics nodeBuiltinImport:off -- the test writes a fake CLI and its canned output to disk.
-import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
@@ -118,15 +118,15 @@ describe("buildReviewPrompt", () => {
 
 describe("reviewPullRequest", () => {
   function setup(agentJson: string) {
-    const dir = mkdtempSync(join(tmpdir(), "sl-review-"));
-    const output = join(dir, "out.jsonl");
-    writeFileSync(
+    const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "sl-review-"));
+    const output = NodePath.join(dir, "out.jsonl");
+    NodeFS.writeFileSync(
       output,
       JSON.stringify({ type: "result", result: agentJson, is_error: false }) + "\n",
     );
-    const command = join(dir, "claude");
-    writeFileSync(command, `#!/bin/sh\ncat "${output}"\n`);
-    chmodSync(command, 0o755);
+    const command = NodePath.join(dir, "claude");
+    NodeFS.writeFileSync(command, `#!/bin/sh\ncat "${output}"\n`);
+    NodeFS.chmodSync(command, 0o755);
 
     const submitted: Array<any> = [];
     const projects = Layer.succeed(ProjectService, {
