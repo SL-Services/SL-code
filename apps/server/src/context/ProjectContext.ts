@@ -11,7 +11,9 @@ const readLayer = Effect.fnUntraced(function* (input: {
   readonly fileSystem: FileSystem.FileSystem;
   readonly path: Path.Path;
 }) {
-  const names = yield* input.fileSystem.readDirectory(input.dir).pipe(Effect.orElseSucceed(() => []));
+  const names = yield* input.fileSystem
+    .readDirectory(input.dir)
+    .pipe(Effect.orElseSucceed(() => []));
   const parts: Array<string> = [];
   let size = 0;
   for (const name of names.filter((n) => n.endsWith(".md")).toSorted()) {

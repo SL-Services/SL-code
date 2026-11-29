@@ -19,7 +19,10 @@ describe("assembleProjectContext", () => {
       const personalDir = path.join(root, "personal");
       yield* fileSystem.makeDirectory(path.join(root, SHARED_CONTEXT_DIR), { recursive: true });
       yield* fileSystem.makeDirectory(personalDir, { recursive: true });
-      yield* fileSystem.writeFileString(path.join(root, SHARED_CONTEXT_DIR, "adr.md"), "Use Effect.");
+      yield* fileSystem.writeFileString(
+        path.join(root, SHARED_CONTEXT_DIR, "adr.md"),
+        "Use Effect.",
+      );
       yield* fileSystem.writeFileString(path.join(personalDir, "me.md"), "My branch: wip.");
 
       const both = yield* assembleProjectContext({ cwd: root, personalDir, fileSystem, path });

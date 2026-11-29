@@ -1,0 +1,19 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "lib": ["ESNext"],
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "diagnosticSeverity": {
+          "nodeBuiltinImport": "off",
+          "globalFetch": "off",
+          "globalDate": "off",
+          "globalConsole": "off"
+        }
+      }
+    ]
+  },
+  "include": ["src"]
+}
