@@ -5,7 +5,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 
-import { parseShortlog } from "./ExpertIndex.ts";
+import { aggregateDirs } from "./ExpertIndex.ts";
 import { assembleProjectContext, SHARED_CONTEXT_DIR } from "./ProjectContext.ts";
 
 const layer = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer);
@@ -51,11 +51,23 @@ describe("assembleProjectContext", () => {
   );
 });
 
-describe("parseShortlog", () => {
-  it("ranks authors by commit count", () => {
-    expect(parseShortlog("     2\tAda <a@x.io>\n    10\tBob <b@x.io>\n")).toEqual([
-      { commits: 10, name: "Bob", email: "b@x.io" },
-      { commits: 2, name: "Ada", email: "a@x.io" },
-    ]);
+describe("aggregateDirs", () => {
+  it("counts a commit once per directory, at depth one and two", () => {
+    const log = [
+      "@",
+      "apps/web/a.ts",
+      "apps/web/b.ts",
+      "README.md",
+      "@",
+      "apps/server/x.ts",
+      "@",
+      "apps/web/src/c.ts",
+      "",
+    ].join("\n");
+    expect(aggregateDirs(log)).toEqual({
+      apps: 3,
+      "apps/web": 2,
+      "apps/server": 1,
+    });
   });
 });
