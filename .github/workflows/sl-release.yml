@@ -65,6 +65,10 @@ jobs:
           toolchain: stable
           targets: ${{ matrix.rust_target }}
 
+      - name: Install Linux build packages
+        if: matrix.platform == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y libsecret-1-dev pkg-config imagemagick
+
       - name: Build desktop app
         shell: bash
         env:
