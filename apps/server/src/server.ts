@@ -1,4 +1,5 @@
 import * as HubOffers from "./hub/HubOffers.ts";
+import { layerDiscordBridge } from "./hub/DiscordBridge.ts";
 import { layerHubRelay } from "./hub/HubRelay.ts";
 import { layerHubSkillSync } from "./hub/SkillSync.ts";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
@@ -1433,6 +1434,7 @@ const layerMakeServer = Layer.unwrap(
       layerCloudDesiredLinkReconcile,
       layerHubSkillSync,
       layerHubRelay.pipe(Layer.provide(layerPullRequestService), Layer.provide(HubOffers.layer)),
+      layerDiscordBridge.pipe(Layer.provide(HubOffers.layer)),
       HeapSnapshot.layer,
     );
 

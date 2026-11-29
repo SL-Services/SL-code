@@ -17,7 +17,22 @@ import {
   McpAppToolInfoInput,
   McpAppUpdateModelContextInput,
 } from "./mcpApps.ts";
-import { HubOfferError, HubOfferRespondInput, HubOffersListResult } from "./hubOffers.ts";
+import { VaultEntryInput, VaultError, VaultListResult, VaultRevealResult } from "./vault.ts";
+import {
+  HubHistoryResult,
+  HubMembersResult,
+  HubPoliciesResult,
+  HubPolicyInput,
+  HubTaskCancelInput,
+  HubSkillPublishInput,
+  HubSkillsResult,
+  HubOfferError,
+  HubOfferRespondInput,
+  HubOffersListResult,
+  HubSentTask,
+  HubSentTasksResult,
+  HubTaskCreateInput,
+} from "./hubOffers.ts";
 import {
   PeerLink,
   PeerLinkClientPairingInput,
@@ -610,6 +625,18 @@ export const WS_METHODS = {
   serverReclaimDatabaseSpace: "server.reclaimDatabaseSpace",
   hubOffersList: "hubOffers.list",
   hubOffersRespond: "hubOffers.respond",
+  hubMembersList: "hubMembers.list",
+  hubTasksList: "hubTasks.list",
+  hubTasksCreate: "hubTasks.create",
+  hubPolicyList: "hubPolicy.list",
+  hubPolicySet: "hubPolicy.set",
+  hubTasksHistory: "hubTasks.history",
+  hubTasksCancel: "hubTasks.cancel",
+  vaultList: "vault.list",
+  vaultReveal: "vault.reveal",
+  vaultDelete: "vault.delete",
+  hubSkillsList: "hubSkills.list",
+  hubSkillsPublish: "hubSkills.publish",
   peerLinksList: "peerLinks.list",
   peerLinksNames: "peerLinks.names",
   peerLinksLink: "peerLinks.link",
@@ -999,6 +1026,78 @@ const WsHubOffersListRpc = Rpc.make(WS_METHODS.hubOffersList, {
 const WsHubOffersRespondRpc = Rpc.make(WS_METHODS.hubOffersRespond, {
   payload: HubOfferRespondInput,
   success: Schema.Struct({ status: Schema.Literals(["accepted", "refused"]) }),
+  error: Schema.Union([HubOfferError, EnvironmentAuthorizationError]),
+});
+
+const WsHubMembersListRpc = Rpc.make(WS_METHODS.hubMembersList, {
+  payload: Schema.Struct({}),
+  success: HubMembersResult,
+  error: Schema.Union([HubOfferError, EnvironmentAuthorizationError]),
+});
+
+const WsHubTasksListRpc = Rpc.make(WS_METHODS.hubTasksList, {
+  payload: Schema.Struct({}),
+  success: HubSentTasksResult,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsHubTasksCreateRpc = Rpc.make(WS_METHODS.hubTasksCreate, {
+  payload: HubTaskCreateInput,
+  success: HubSentTask,
+  error: Schema.Union([HubOfferError, EnvironmentAuthorizationError]),
+});
+
+const WsHubPolicyListRpc = Rpc.make(WS_METHODS.hubPolicyList, {
+  payload: Schema.Struct({}),
+  success: HubPoliciesResult,
+  error: Schema.Union([HubOfferError, EnvironmentAuthorizationError]),
+});
+
+const WsHubPolicySetRpc = Rpc.make(WS_METHODS.hubPolicySet, {
+  payload: HubPolicyInput,
+  success: Schema.Struct({}),
+  error: Schema.Union([HubOfferError, EnvironmentAuthorizationError]),
+});
+
+const WsHubTasksHistoryRpc = Rpc.make(WS_METHODS.hubTasksHistory, {
+  payload: Schema.Struct({}),
+  success: HubHistoryResult,
+  error: Schema.Union([HubOfferError, EnvironmentAuthorizationError]),
+});
+
+const WsHubTasksCancelRpc = Rpc.make(WS_METHODS.hubTasksCancel, {
+  payload: HubTaskCancelInput,
+  success: Schema.Struct({}),
+  error: Schema.Union([HubOfferError, EnvironmentAuthorizationError]),
+});
+
+const WsVaultListRpc = Rpc.make(WS_METHODS.vaultList, {
+  payload: Schema.Struct({}),
+  success: VaultListResult,
+  error: Schema.Union([VaultError, EnvironmentAuthorizationError]),
+});
+
+const WsVaultRevealRpc = Rpc.make(WS_METHODS.vaultReveal, {
+  payload: VaultEntryInput,
+  success: VaultRevealResult,
+  error: Schema.Union([VaultError, EnvironmentAuthorizationError]),
+});
+
+const WsVaultDeleteRpc = Rpc.make(WS_METHODS.vaultDelete, {
+  payload: VaultEntryInput,
+  success: Schema.Struct({}),
+  error: Schema.Union([VaultError, EnvironmentAuthorizationError]),
+});
+
+const WsHubSkillsListRpc = Rpc.make(WS_METHODS.hubSkillsList, {
+  payload: Schema.Struct({}),
+  success: HubSkillsResult,
+  error: Schema.Union([HubOfferError, EnvironmentAuthorizationError]),
+});
+
+const WsHubSkillsPublishRpc = Rpc.make(WS_METHODS.hubSkillsPublish, {
+  payload: HubSkillPublishInput,
+  success: Schema.Struct({ name: Schema.String, version: Schema.Number }),
   error: Schema.Union([HubOfferError, EnvironmentAuthorizationError]),
 });
 
@@ -2577,6 +2676,18 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerUpdateSettingsRpc,
   WsHubOffersListRpc,
   WsHubOffersRespondRpc,
+  WsHubMembersListRpc,
+  WsHubTasksListRpc,
+  WsHubTasksCreateRpc,
+  WsHubPolicyListRpc,
+  WsHubPolicySetRpc,
+  WsHubTasksHistoryRpc,
+  WsHubTasksCancelRpc,
+  WsVaultListRpc,
+  WsVaultRevealRpc,
+  WsVaultDeleteRpc,
+  WsHubSkillsListRpc,
+  WsHubSkillsPublishRpc,
   WsPeerLinksListRpc,
   WsPeerLinksNamesRpc,
   WsPeerLinksLinkRpc,

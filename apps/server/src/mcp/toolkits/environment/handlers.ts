@@ -221,7 +221,57 @@ const access = Effect.gen(function* () {
     });
   return { ...context, descriptor, settings: yield* Settings.ServerSettingsService };
 });
+const vaultShare = Effect.fn("EnvironmentToolkit.vaultShare")(function* (params: {
+  readonly label: string;
+  readonly note?: string | undefined;
+  readonly generate?: { readonly length: number; readonly symbols?: boolean | undefined };
+  readonly file?: string;
+}) {
+  if ((params.generate === undefined) === (params.file === undefined)) {
+    return yield* invalid("Give exactly one of `generate` or `file`.");
+  }
+  if (
+    params.generate !== undefined &&
+    !(
+      Number.isInteger(params.generate.length) &&
+      params.generate.length >= 12 &&
+      params.generate.length <= 128
+    )
+  ) {
+    return yield* invalid("`generate.length` is 12 to 128.");
+  }
+  const scope = yield* McpInvocationContext.McpInvocationContext;
+  if (scope.thread === undefined) return yield* invalid("Only a thread's agent can use the Vault.");
+  const requests = yield* SecretRequests.SecretRequests;
+  yield* requests
+    .vaultShare({
+      threadId: scope.thread.threadId,
+      label: params.label,
+      note: params.note,
+      source:
+        params.generate !== undefined
+          ? {
+              generate: {
+                length: params.generate.length,
+                symbols: params.generate.symbols ?? true,
+              },
+            }
+          : { file: params.file! },
+    })
+    .pipe(
+      Effect.mapError(
+        (error) =>
+          new OrchestratorMcpFailure({
+            code: "orchestration_error",
+            message: `Could not save to the Vault: ${error.reason}.`,
+          }),
+      ),
+    );
+  return { saved: true as const, label: params.label };
+});
+
 export const layer = McpToolAccess.toLayer(EnvironmentToolkit, {
+  t3_vault_share: McpToolAccess.actsAsCaller(vaultShare),
   t3_environment_read: McpToolAccess.reads(() =>
     Effect.gen(function* () {
       const { descriptor, settings } = yield* access;

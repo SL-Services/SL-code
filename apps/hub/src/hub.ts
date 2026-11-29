@@ -185,7 +185,7 @@ export function createHub(deps: {
 
     if (method === "GET" && path === "/v1/tasks/pending") return tasks.pending(me);
 
-    const taskRoute = /^\/v1\/tasks\/([0-9a-f-]{36})(\/respond|\/progress)?$/.exec(path);
+    const taskRoute = /^\/v1\/tasks\/([0-9a-f-]{36})(\/respond|\/progress|\/cancel)?$/.exec(path);
     if (taskRoute !== null) {
       const id = taskRoute[1]!;
       const body =
@@ -194,6 +194,7 @@ export function createHub(deps: {
       if (method === "POST" && taskRoute[2] === "/respond")
         return tasks.respond(me, id, body.accept === true);
       if (method === "POST" && taskRoute[2] === "/progress") return tasks.progress(me, id, body);
+      if (method === "POST" && taskRoute[2] === "/cancel") return tasks.cancel(me, id);
       return fail(404, "not found");
     }
 
@@ -219,6 +220,8 @@ export function createHub(deps: {
         (await req.json().catch(() => ({}))) as Record<string, any>,
       );
     }
+    if (method === "GET" && rest === "/policy") return tasks.policies(me, membership.id);
+    if (method === "GET" && rest === "/tasks") return tasks.history(me, membership.id);
     if (method === "POST" && rest === "/tasks") {
       return tasks.create(
         me,
@@ -229,8 +232,18 @@ export function createHub(deps: {
 
     if (method === "GET" && rest === "/members") {
       const rows = (
-        await db.query<{ id: number; login: string; name: string | null; role: string }>(
-          `SELECT u.id, u.login, u.name, m.role FROM org_members m JOIN users u ON u.id = m.user_id
+        await db.query<{
+          id: number;
+          login: string;
+          name: string | null;
+          role: string;
+          running: number;
+        }>(
+          `SELECT u.id, u.login, u.name, m.role,
+             (SELECT count(*)::int FROM tasks t
+              WHERE t.to_user = u.id AND t.org_id = m.org_id
+                AND t.status IN ('accepted', 'running')) AS running
+           FROM org_members m JOIN users u ON u.id = m.user_id
            WHERE m.org_id = $1 ORDER BY u.login`,
           [membership.id],
         )

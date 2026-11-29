@@ -1165,6 +1165,13 @@ export const make = Effect.gen(function* () {
             releaseNoteGroups: releaseNotes.length,
             omittedReleaseCount,
           });
+          if (
+            (yield* desktopSettings.get).autoInstallUpdates &&
+            (yield* Ref.get(desktopState.canInstallUpdates))
+          ) {
+            yield* logUpdaterInfo("downloading the update in the background");
+            yield* downloadAvailableUpdate(false);
+          }
         }),
       ),
       Effect.catchCause((cause) => {
@@ -1369,7 +1376,9 @@ export const make = Effect.gen(function* () {
       yield* Ref.set(updaterConfiguredRef, true);
 
       yield* electronUpdater.setAutoDownload(false);
-      yield* electronUpdater.setAutoInstallOnAppQuit(false);
+      // A release found in the background is already downloaded by the time the user is asked,
+      // and installs when they quit, so restarting is the only step left.
+      yield* electronUpdater.setAutoInstallOnAppQuit(settings.autoInstallUpdates);
       yield* applyAutoUpdaterChannel(settings.updateChannel);
       yield* electronUpdater.setDisableDifferentialDownload(
         isArm64HostRunningIntelBuild(environment.runtimeInfo),
@@ -1414,7 +1423,7 @@ export const make = Effect.gen(function* () {
       if (Option.isSome(channelBlockedReason(nextChannel))) {
         return yield* new DesktopUpdateChannelManagedError({
           channel: nextChannel,
-          policyMessage: policy.message ?? "Your administrator manages T3 Code updates.",
+          policyMessage: policy.message ?? "Your administrator manages SL Code updates.",
         });
       }
       // A background check holds the updater only briefly, so wait it out instead of refusing.

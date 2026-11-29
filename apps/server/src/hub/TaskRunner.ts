@@ -5,7 +5,9 @@ import { ProcessRunner } from "../processRunner.ts";
 
 export interface HubTask {
   readonly taskId: string;
-  readonly kind: "qa" | "delegate";
+  readonly kind: "qa" | "delegate" | "control";
+  /** Instructions of one control session share it, so the agent keeps its conversation. */
+  readonly session?: string | null;
   readonly project: string | null;
   readonly prompt: string;
   readonly hideGlobs: ReadonlyArray<string>;
@@ -15,12 +17,19 @@ export interface TaskOutcome {
   readonly status: "done" | "failed";
   readonly result: string;
   readonly branch?: string;
+  /** The agent's own session id, to resume the next instruction of a control session. */
+  readonly sessionId?: string;
 }
 
 export type AgentEvent =
   | { readonly type: "text"; readonly text: string }
   | { readonly type: "tool"; readonly name: string }
-  | { readonly type: "result"; readonly text: string; readonly isError: boolean };
+  | {
+      readonly type: "result";
+      readonly text: string;
+      readonly isError: boolean;
+      readonly sessionId?: string;
+    };
 
 /** One line of `claude -p --output-format stream-json`; anything unrecognised is skipped. */
 export function parseStreamLine(line: string): ReadonlyArray<AgentEvent> {
@@ -32,7 +41,12 @@ export function parseStreamLine(line: string): ReadonlyArray<AgentEvent> {
   }
   if (message?.type === "result") {
     return [
-      { type: "result", text: String(message.result ?? ""), isError: message.is_error === true },
+      {
+        type: "result",
+        text: String(message.result ?? ""),
+        isError: message.is_error === true,
+        ...(typeof message.session_id === "string" ? { sessionId: message.session_id } : {}),
+      },
     ];
   }
   if (message?.type !== "assistant" || !Array.isArray(message.message?.content)) return [];
@@ -50,13 +64,15 @@ const WORK_TOOLS = ["Read", "Grep", "Glob", "Edit", "Write", "Bash"];
 
 /**
  * Headless Claude Code invocation. Q&A gets read-only tools; delegated work may edit and run
- * commands, but only inside its worktree and only after the owner accepted it.
- * Secret globs are denied for reads in both modes.
+ * commands, but only inside its worktree and only after the owner accepted it. Control works in
+ * the owner's own checkout, as the owner allowed for that project. Secret globs are denied for
+ * reads in every mode, and for edits too when a teammate is in the owner's real checkout.
  */
-export function claudeArgs(task: HubTask): ReadonlyArray<string> {
+export function claudeArgs(task: HubTask, resume?: string): ReadonlyArray<string> {
   return [
     "-p",
     task.prompt,
+    ...(resume === undefined ? [] : ["--resume", resume]),
     "--output-format",
     "stream-json",
     "--verbose",
@@ -66,7 +82,16 @@ export function claudeArgs(task: HubTask): ReadonlyArray<string> {
     (task.kind === "qa" ? READ_ONLY_TOOLS : WORK_TOOLS).join(","),
     ...(task.hideGlobs.length === 0
       ? []
-      : ["--disallowedTools", task.hideGlobs.map((glob) => `Read(${glob})`).join(",")]),
+      : [
+          "--disallowedTools",
+          task.hideGlobs
+            .flatMap((glob) =>
+              task.kind === "control"
+                ? [`Read(${glob})`, `Edit(${glob})`, `Write(${glob})`]
+                : [`Read(${glob})`],
+            )
+            .join(","),
+        ]),
   ];
 }
 
@@ -81,6 +106,8 @@ export const runTask = Effect.fnUntraced(function* (input: {
   readonly repoDir: string;
   /** The `claude` binary; overridable for tests. */
   readonly command?: string;
+  /** The agent session a control instruction continues. */
+  readonly resume?: string;
   readonly onEvent: (event: AgentEvent) => void;
 }) {
   const runner = yield* ProcessRunner;
@@ -105,18 +132,24 @@ export const runTask = Effect.fnUntraced(function* (input: {
   }
 
   let buffered = "";
-  let final: { text: string; isError: boolean } | null = null;
+  let final: { text: string; isError: boolean; sessionId?: string } | null = null;
   const decoder = new TextDecoder();
   const handleLine = (line: string) => {
     for (const event of parseStreamLine(line)) {
-      if (event.type === "result") final = { text: event.text, isError: event.isError };
+      if (event.type === "result") {
+        final = {
+          text: event.text,
+          isError: event.isError,
+          ...(event.sessionId === undefined ? {} : { sessionId: event.sessionId }),
+        };
+      }
       input.onEvent(event);
     }
   };
 
   const run = yield* runner.run({
     command: input.command ?? "claude",
-    args: claudeArgs(task),
+    args: claudeArgs(task, input.resume),
     cwd,
     env: SUBSCRIPTION_ENV,
     timeout: "30 minutes",
@@ -132,6 +165,7 @@ export const runTask = Effect.fnUntraced(function* (input: {
 
   const ok = run.code === 0 && final !== null && !(final as { isError: boolean }).isError;
   const text = (final as { text: string } | null)?.text ?? run.stderr.trim();
+  const sessionId = (final as { sessionId?: string } | null)?.sessionId;
   let note = "";
   if (task.kind === "delegate") {
     // Leave the work on its branch so the owner and requester can review, push or discard it.
@@ -147,5 +181,6 @@ export const runTask = Effect.fnUntraced(function* (input: {
     status: ok ? "done" : "failed",
     result: text + note,
     ...(branch === undefined ? {} : { branch }),
+    ...(sessionId === undefined ? {} : { sessionId }),
   } as TaskOutcome;
 });

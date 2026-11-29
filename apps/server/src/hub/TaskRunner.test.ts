@@ -102,6 +102,42 @@ describe("claudeArgs", () => {
   });
 });
 
+describe("control", () => {
+  it("resumes the agent session and also denies edits to secret files", () => {
+    const args = claudeArgs(task({ kind: "control" }), "agent-session-1");
+    expect(args.slice(args.indexOf("--resume"), args.indexOf("--resume") + 2)).toEqual([
+      "--resume",
+      "agent-session-1",
+    ]);
+    expect(args[args.indexOf("--disallowedTools") + 1]).toBe(
+      "Read(**/.env*),Edit(**/.env*),Write(**/.env*)",
+    );
+    expect(claudeArgs(task({ kind: "control" }))).not.toContain("--resume");
+  });
+
+  it("reads the agent's session id from its result line", () => {
+    expect(
+      parseStreamLine(JSON.stringify({ type: "result", result: "ok", session_id: "s-9" })),
+    ).toEqual([{ type: "result", text: "ok", isError: false, sessionId: "s-9" }]);
+  });
+
+  it.effect("works in the owner's own checkout, with no worktree and no commit", () =>
+    Effect.gen(function* () {
+      const { root, repo } = makeRepo();
+      const outcome = yield* runTask({
+        task: task({ kind: "control" }),
+        repoDir: repo,
+        command: fakeClaude(root),
+        onEvent: () => {},
+      });
+      expect(outcome.status).toBe("done");
+      expect(outcome.branch).toBeUndefined();
+      expect(NodeFS.existsSync(NodePath.join(root, ".sl-agent-tasks"))).toBe(false);
+      expect(NodeFS.existsSync(NodePath.join(repo, "made.txt"))).toBe(true);
+    }).pipe(Effect.provide(layer)),
+  );
+});
+
 describe("runTask", () => {
   it.effect("delegation works in an isolated worktree on agent-task/<id> and commits there", () =>
     Effect.gen(function* () {

@@ -13,7 +13,7 @@ import {
   TrimmedNonEmptyString,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { Tool, Toolkit } from "effect/ai";
+import { McpSchema, Tool, Toolkit } from "effect/ai";
 import * as ServerEnvironment from "../../../environment/ServerEnvironment.ts";
 import * as HostResources from "../../../resourceTelemetry/HostResources.ts";
 import * as ThreadCommandExecutor from "../../../orchestration-v2/ThreadCommandExecutor.ts";
@@ -142,9 +142,29 @@ const McpServerUpdateTool = Tool.make("t3_mcp_server_update", {
     servers: Schema.Record(McpServerName, mcpServerFields(McpValueRead)),
   }),
 }).annotate(Tool.Destructive, true);
+const VaultShareTool = Tool.make("t3_vault_share", {
+  ...mcpShared,
+  description:
+    "Set a value aside for the user alone, in their private Vault: a password or key you made, or a code to keep. The server stores it outside the chat and your context, so you never see it and the thread never shows it. Give exactly one source: `generate` makes a random password; `file` copies a file you wrote (max 16 KB; delete it yourself afterwards). Tell the user it is in the Vault and what it is for, never the value.",
+  parameters: Schema.Struct({
+    label: TrimmedNonEmptyString.annotate({ description: "What it is, e.g. `Staging DB admin`." }),
+    note: Schema.optionalKey(Schema.String),
+    generate: Schema.optionalKey(
+      Schema.Struct({
+        length: Schema.Number.annotate({ description: "12 to 128 characters." }),
+        symbols: Schema.optionalKey(Schema.Boolean),
+      }),
+    ),
+    file: Schema.optionalKey(TrimmedNonEmptyString),
+  }),
+  success: Schema.Struct({ saved: Schema.Literal(true), label: Schema.String }),
+})
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 export const EnvironmentToolkit = Toolkit.make(
   EnvironmentReadTool,
   EnvironmentPreferencesTool,
   McpServersReadTool,
   McpServerUpdateTool,
+  VaultShareTool,
 );
