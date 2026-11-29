@@ -3,6 +3,7 @@ import * as NodeCrypto from "node:crypto";
 import type { Db } from "./db.ts";
 import type { GithubApi } from "./github.ts";
 import type { Relay } from "./relay.ts";
+import { createExperts } from "./experts.ts";
 import { createTasks, fail, json } from "./tasks.ts";
 import { createWebhooks } from "./webhooks.ts";
 
@@ -38,6 +39,7 @@ export function createHub(deps: {
   const { db, github, relay } = deps;
   const tasks = createTasks({ db, relay });
   const webhooks = createWebhooks({ db, relay });
+  const experts = createExperts({ db, relay });
   const now = deps.now ?? (() => new Date());
 
   const one = async <T>(sql: string, params: ReadonlyArray<unknown>) =>
@@ -234,6 +236,21 @@ export function createHub(deps: {
       return json(200, {
         members: rows.map(({ id, ...member }) => ({ ...member, online: relay.isOnline(id) })),
       });
+    }
+
+    const expertiseRoute = /^\/projects\/([a-z0-9-]+)\/(expertise|experts)$/.exec(rest);
+    if (method === "PUT" && expertiseRoute?.[2] === "expertise") {
+      return experts.report(
+        me,
+        membership.id,
+        expertiseRoute[1]!,
+        (await req.json().catch(() => ({}))) as Record<string, any>,
+      );
+    }
+    if (method === "GET" && expertiseRoute?.[2] === "experts") {
+      const path = url.searchParams.get("path");
+      if (!path) return fail(400, "path required");
+      return experts.rank(membership.id, expertiseRoute[1]!, path);
     }
 
     // Admins turn on automatic review for a project; the reply carries the webhook to register.

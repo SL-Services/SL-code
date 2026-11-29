@@ -1,0 +1,53 @@
+# SL Code Hub
+
+Serveur central des équipes : connexion GitHub, organisations, projets, skills partagés, relais entre les agents locaux (Q&A, délégation) et revue automatique des PR/MR.
+
+## Lancer
+
+```bash
+docker run -d --name slcode-pg -e POSTGRES_PASSWORD=dev -p 55432:5432 postgres:17
+DATABASE_URL=postgres://postgres:dev@localhost:55432/postgres PORT=8787 node apps/hub/src/main.ts
+```
+
+Les migrations (`migrations/*.sql`) s'appliquent au démarrage.
+
+## Démarrage rapide
+
+1. Se connecter avec un token GitHub (scope `read:org`, par exemple `gh auth token`) :
+   `POST /v1/auth/github {"token": "..."}` renvoie un jeton de session.
+2. Lier l'organisation (admin GitHub) :
+   `POST /v1/orgs {"githubLogin": "mon-org", "githubToken": "..."}`. Les membres et leurs rôles sont copiés ; `POST /v1/orgs/:org/sync` les resynchronise.
+3. Créer un projet : `POST /v1/orgs/:org/projects {"name": "web"}`.
+
+Toutes les routes suivantes demandent `Authorization: Bearer <jeton de session>`.
+
+## Ce que fait le Hub
+
+| Besoin              | Routes                                                                                                                                                      |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Skills (`SKILL.md`) | `PUT /v1/orgs/:org/skills/:nom` (admin), `PUT /v1/orgs/:org/projects/:p/skills/:nom`, `GET /v1/orgs/:org/skills?project=`                                   |
+| Politiques          | `PUT /v1/orgs/:org/policy {peer?, qa, delegation: deny\|ask\|auto, hideGlobs?}`                                                                             |
+| Q&A et délégation   | `POST /v1/orgs/:org/tasks {to, kind: qa\|delegate, prompt, project}`, `POST /v1/tasks/:id/respond {accept}`, `GET /v1/tasks/:id`                            |
+| Relais temps réel   | WebSocket `/v1/ws`, première trame `{"auth": "<jeton>"}`                                                                                                    |
+| Revue de PR/MR      | `PUT /v1/orgs/:org/projects/:p/review {provider: github\|gitlab, reviewer?, autoApprove?}` renvoie l'URL et le secret du webhook à enregistrer sur le forge |
+| Expertise           | `PUT /v1/orgs/:org/projects/:p/expertise` (rapporté par chaque nœud), `GET /v1/orgs/:org/projects/:p/experts?path=`                                         |
+
+## Côté machine d'un membre
+
+Le serveur T3 Code local se connecte au Hub si ces variables sont définies :
+
+| Variable         | Rôle                                                                            |
+| ---------------- | ------------------------------------------------------------------------------- |
+| `SL_HUB_URL`     | URL du Hub                                                                      |
+| `SL_HUB_TOKEN`   | jeton de session du membre                                                      |
+| `SL_HUB_ORG`     | organisation (skills, rapport d'expertise)                                      |
+| `SL_HUB_PROJECT` | projet dont les skills sont aussi synchronisés (optionnel)                      |
+| `SL_HUB_REPOS`   | JSON `{"projet": "/chemin/du/checkout"}` pour exécuter les tâches et les revues |
+
+Les skills arrivent dans `~/.claude/skills/hub--<nom>/`. Les tâches déléguées s'exécutent dans un worktree `agent-task/<id>` créé à côté du dépôt.
+
+## Limites connues
+
+- Les offres de délégation s'acceptent via `POST /v1/tasks/:id/respond`, pas encore dans l'interface.
+- Le secret des webhooks est stocké en clair (la vérification de signature en a besoin).
+- Aucun test contre un vrai GitHub ou GitLab : les webhooks sont testés avec des événements simulés.
