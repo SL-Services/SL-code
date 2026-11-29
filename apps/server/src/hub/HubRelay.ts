@@ -7,6 +7,9 @@ import * as Queue from "effect/Queue";
 import * as Scope from "effect/Scope";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
+import { ProjectService } from "../project/ProjectService.ts";
+import { PullRequestService } from "../pullRequest/PullRequestService.ts";
+import { reviewPullRequest, type ReviewRequest } from "./ReviewRunner.ts";
 import { runTask, type AgentEvent, type HubTask } from "./TaskRunner.ts";
 
 interface Frame {
@@ -45,6 +48,23 @@ export const layerHubRelay = Layer.effectDiscard(
     const scope = yield* Scope.Scope;
     const base = hubUrl.replace(/\/$/, "");
     const repos = parseRepoMap(repoMapRaw);
+    const projects = yield* ProjectService;
+    const pullRequests = yield* PullRequestService;
+
+    // The result lands on the forge as the review itself; here it is only logged.
+    const review = Effect.fnUntraced(function* (request: ReviewRequest) {
+      const repoDir = repos[request.project];
+      if (repoDir === undefined) {
+        return yield* Effect.logWarning(
+          `hub review: no local checkout mapped for ${request.project}`,
+        );
+      }
+      const result = yield* reviewPullRequest({ request, repoDir }).pipe(
+        Effect.provideService(ProjectService, projects),
+        Effect.provideService(PullRequestService, pullRequests),
+      );
+      yield* Effect.logInfo(`hub review ${request.repository}#${request.number}`, result);
+    });
 
     const post = (path: string, body: unknown) =>
       http
@@ -111,6 +131,14 @@ export const layerHubRelay = Layer.effectDiscard(
           yield* execute(frame.payload as HubTask).pipe(
             Effect.catchCause((cause) =>
               Effect.logWarning("hub task failed", { cause: Cause.pretty(cause) }),
+            ),
+            Effect.forkIn(scope),
+          );
+        } else if (frame.event === "review.request") {
+          const request = frame.payload as ReviewRequest;
+          yield* review(request).pipe(
+            Effect.catchCause((cause) =>
+              Effect.logWarning("hub review failed", { cause: Cause.pretty(cause) }),
             ),
             Effect.forkIn(scope),
           );

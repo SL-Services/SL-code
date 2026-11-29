@@ -4,6 +4,7 @@ import type { Db } from "./db.ts";
 import type { GithubApi } from "./github.ts";
 import type { Relay } from "./relay.ts";
 import { createTasks, fail, json } from "./tasks.ts";
+import { createWebhooks } from "./webhooks.ts";
 
 const SESSION_DAYS = 30;
 const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -36,6 +37,7 @@ export function createHub(deps: {
 }) {
   const { db, github, relay } = deps;
   const tasks = createTasks({ db, relay });
+  const webhooks = createWebhooks({ db, relay });
   const now = deps.now ?? (() => new Date());
 
   const one = async <T>(sql: string, params: ReadonlyArray<unknown>) =>
@@ -147,6 +149,10 @@ export function createHub(deps: {
 
     if (method === "POST" && path === "/v1/auth/github") return login(req);
 
+    // Public on purpose: forges cannot log in, so each delivery proves itself by signature.
+    const hookRoute = /^\/v1\/hooks\/([0-9a-f-]{36})$/.exec(path);
+    if (method === "POST" && hookRoute !== null) return webhooks(hookRoute[1]!, req);
+
     const me = await caller(req);
     if (me === null) return fail(401, "unauthorized");
 
@@ -228,6 +234,50 @@ export function createHub(deps: {
       return json(200, {
         members: rows.map(({ id, ...member }) => ({ ...member, online: relay.isOnline(id) })),
       });
+    }
+
+    // Admins turn on automatic review for a project; the reply carries the webhook to register.
+    const reviewRoute = /^\/projects\/([a-z0-9-]+)\/review$/.exec(rest);
+    if (method === "PUT" && reviewRoute !== null) {
+      if (membership.role !== "admin") return fail(403, "only org admins can configure reviews");
+      const body = (await req.json().catch(() => ({}))) as {
+        provider?: string;
+        reviewer?: string;
+        autoApprove?: boolean;
+      };
+      if (body.provider !== "github" && body.provider !== "gitlab") {
+        return fail(400, "provider must be github or gitlab");
+      }
+      const project = await one<{ id: number }>(
+        "SELECT id FROM projects WHERE org_id = $1 AND name = $2",
+        [membership.id, reviewRoute[1]],
+      );
+      if (project === undefined) return fail(404, "project not found");
+      let reviewerId: number | null = null;
+      if (body.reviewer !== undefined) {
+        const reviewer = await one<{ id: number }>(
+          `SELECT u.id FROM users u JOIN org_members m ON m.user_id = u.id
+           WHERE m.org_id = $1 AND lower(u.login) = lower($2)`,
+          [membership.id, body.reviewer],
+        );
+        if (reviewer === undefined) return fail(404, "reviewer is not in this org");
+        reviewerId = reviewer.id;
+      }
+      const hook = (await one<{ key: string; secret: string }>(
+        `INSERT INTO review_hooks (project_id, provider, secret, reviewer_id, auto_approve)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (project_id) DO UPDATE SET provider = EXCLUDED.provider,
+           reviewer_id = EXCLUDED.reviewer_id, auto_approve = EXCLUDED.auto_approve
+         RETURNING key, secret`,
+        [
+          project.id,
+          body.provider,
+          randomBytes(24).toString("hex"),
+          reviewerId,
+          body.autoApprove === true,
+        ],
+      ))!;
+      return json(200, { url: `/v1/hooks/${hook.key}`, secret: hook.secret });
     }
 
     if (method === "POST" && rest === "/projects") {

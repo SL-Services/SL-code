@@ -1429,7 +1429,7 @@ const layerMakeServer = Layer.unwrap(
       layerTailscaleServe,
       layerCloudDesiredLinkReconcile,
       layerHubSkillSync,
-      layerHubRelay,
+      layerHubRelay.pipe(Layer.provide(layerPullRequestService)),
       HeapSnapshot.layer,
     );
 
