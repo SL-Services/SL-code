@@ -13231,5 +13231,15 @@
   "9a0d4e2bbb72187d": "Pour saisir un bloc, appuie sur Espace ou Entrée. Déplace-le avec les flèches, dépose-le avec Espace ou Entrée, et annule avec Échap.",
   "e4ed2fe1630d8098": "{item} est au-dessus de {target}.",
   "b0fd34adb523d69c": "{item} déposé sur {target}.",
-  "f8dbc1bf18416476": "{item} est revenu à sa place."
+  "f8dbc1bf18416476": "{item} est revenu à sa place.",
+  "3fa4c97cab152498": "{from} vous a délégué une tâche",
+  "4cd3a0ae6907eec5": "Examiner",
+  "92f7e8c2a4b75dac": "Demandes d’équipe",
+  "dc7c3fd0a5cab59c": "Aucune demande en attente. Les tâches que vos collègues vous délèguent apparaissent ici.",
+  "830761327618f508": "Accepter cette tâche de {from} ? Un agent modifiera des fichiers et exécutera des commandes dans une copie isolée du projet sur cette machine.",
+  "179bee94b27b8209": "Impossible de répondre à la demande",
+  "def4a3a15cd00904": "{from} demande de l’aide",
+  "47d2a8e8f21775da": "{from} demande de l’aide sur {project}",
+  "7e0fe4026de94672": "Refuser",
+  "edb4ece52df96685": "Accepter"
 }

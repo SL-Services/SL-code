@@ -13245,5 +13245,15 @@
   "9a0d4e2bbb72187d": "要拿起区块，请按空格键或回车键。用方向键移动，按空格键或回车键放下，按 Esc 取消。",
   "e4ed2fe1630d8098": "{item} 位于 {target} 上方。",
   "b0fd34adb523d69c": "已将 {item} 放到 {target}。",
-  "f8dbc1bf18416476": "{item} 已回到原位。"
+  "f8dbc1bf18416476": "{item} 已回到原位。",
+  "3fa4c97cab152498": "{from} delegated a task to you",
+  "4cd3a0ae6907eec5": "Review",
+  "92f7e8c2a4b75dac": "Team requests",
+  "dc7c3fd0a5cab59c": "No requests waiting. Tasks teammates delegate to you show up here.",
+  "830761327618f508": "Accept this task from {from}? An agent will edit files and run commands in an isolated copy of the project on this machine.",
+  "179bee94b27b8209": "Could not answer the request",
+  "def4a3a15cd00904": "{from} asks for help",
+  "47d2a8e8f21775da": "{from} asks for help on {project}",
+  "7e0fe4026de94672": "Refuse",
+  "edb4ece52df96685": "Accept"
 }
