@@ -28,7 +28,7 @@ Projet non officiel : il n'est ni affilié ni approuvé par T3 Tools, Inc. (voir
 
 ## Installer
 
-Les installateurs (macOS `.dmg`, Windows `.exe`, Linux AppImage) sont publiés sur les [Releases](https://github.com/SL-Services/SL-code/releases). Ils ne sont pas signés : macOS et Windows demanderont une confirmation au premier lancement.
+Les installateurs (macOS `.dmg`, Windows `.exe`) sont publiés sur les [Releases](https://github.com/SL-Services/SL-code/releases). Ils ne sont pas signés : macOS et Windows demanderont une confirmation au premier lancement.
 
 Pour construire depuis les sources, suivez le [runbook de développement](./docs/operations/00_development.md#first-checkout), puis :
 
@@ -53,7 +53,7 @@ Lancez le Hub ([apps/hub](./apps/hub/README.md)), puis démarrez le serveur loca
 
 ## Publier une version
 
-Pousser un tag `v*` lance [`sl-release.yml`](./.github/workflows/sl-release.yml), qui construit les trois plateformes et crée la release GitHub.
+Pousser un tag `v*` lance [`sl-release.yml`](./.github/workflows/sl-release.yml), qui construit Windows et macOS et crée la release GitHub.
 
 ## Suivre T3 Code (amont)
 
