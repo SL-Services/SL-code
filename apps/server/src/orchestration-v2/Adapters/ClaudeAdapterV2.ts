@@ -1,3 +1,4 @@
+import { assembleProjectContext, personalContextDir } from "../../context/ProjectContext.ts";
 import * as DocumentText from "../../provider/DocumentText.ts";
 import {
   compactDynamicToolOutput,
@@ -14343,7 +14344,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           }
 
           // Read before closing the live process so a bad path leaves it running.
-          const [appendSystemPromptFileText, toolSearchOverride] = yield* Effect.all(
+          const [launchAppendFileText, toolSearchOverride, projectContext] = yield* Effect.all(
             [
               readClaudeAppendSystemPromptFile({
                 settings: adapterOptions.settings,
@@ -14352,9 +14353,28 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 path,
               }),
               resolveToolSearchOverride(turnInput.runtimePolicy.cwd, launchArgSettings),
+              turnInput.runtimePolicy.cwd === null
+                ? Effect.undefined
+                : Effect.gen(function* () {
+                    const home = yield* HostProcess.HomeDirectory;
+                    const cwd = turnInput.runtimePolicy.cwd!;
+                    return yield* assembleProjectContext({
+                      cwd,
+                      // Delegated threads act for someone else, so the owner's private notes stay out.
+                      personalDir: isDelegatedAppThread(turnInput.appThread)
+                        ? null
+                        : personalContextDir(path, home, cwd),
+                      fileSystem,
+                      path,
+                    });
+                  }),
             ],
             { concurrency: "unbounded" },
           );
+          const appendSystemPromptFileText =
+            projectContext === undefined
+              ? launchAppendFileText
+              : [projectContext, launchAppendFileText].filter((t) => t !== undefined).join("\n\n");
           const closedExistingNativeThreadId = existing !== null ? existing.nativeThreadId : null;
           clearedNativeSessions.delete(nativeThreadId);
           if (existing !== null) {

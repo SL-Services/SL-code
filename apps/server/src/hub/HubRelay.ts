@@ -1,0 +1,167 @@
+import * as Cause from "effect/Cause";
+import * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as Layer from "effect/Layer";
+import * as Queue from "effect/Queue";
+import * as Scope from "effect/Scope";
+import { HttpClient, HttpClientRequest } from "effect/http";
+
+import { ProjectService } from "../project/ProjectService.ts";
+import { PullRequestService } from "../pullRequest/PullRequestService.ts";
+import { reviewPullRequest, type ReviewRequest } from "./ReviewRunner.ts";
+import { runTask, type AgentEvent, type HubTask } from "./TaskRunner.ts";
+
+interface Frame {
+  readonly id: number | null;
+  readonly event: string;
+  readonly payload: any;
+}
+
+/** Maps a Hub project name to this machine's checkout. */
+const parseRepoMap = (raw: string | undefined): Readonly<Record<string, string>> => {
+  try {
+    const parsed = JSON.parse(raw ?? "{}");
+    return typeof parsed === "object" && parsed !== null ? parsed : {};
+  } catch {
+    return {};
+  }
+};
+
+const sendJson = (ws: WebSocket, value: unknown) => ws.send(JSON.stringify(value));
+
+const MAX_BACKOFF = Duration.seconds(30);
+
+/**
+ * The local agent's side of the Hub relay. Opt-in via SL_HUB_URL, SL_HUB_TOKEN and SL_HUB_REPOS
+ * (JSON: project name to local checkout). Offers needing a human are only logged: answer them
+ * through POST /v1/tasks/:id/respond until the UI shows them.
+ */
+export const layerHubRelay = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const { SL_HUB_URL: hubUrl, SL_HUB_TOKEN: token, SL_HUB_REPOS: repoMapRaw } = process.env;
+    if (!hubUrl || !token) return;
+
+    const http = yield* HttpClient.HttpClient;
+    const scope = yield* Scope.Scope;
+    const base = hubUrl.replace(/\/$/, "");
+    const repos = parseRepoMap(repoMapRaw);
+    const projects = yield* ProjectService;
+    const pullRequests = yield* PullRequestService;
+
+    // The result lands on the forge as the review itself; here it is only logged.
+    const review = Effect.fnUntraced(function* (request: ReviewRequest) {
+      const repoDir = repos[request.project];
+      if (repoDir === undefined) {
+        return yield* Effect.logWarning(
+          `hub review: no local checkout mapped for ${request.project}`,
+        );
+      }
+      const result = yield* reviewPullRequest({ request, repoDir }).pipe(
+        Effect.provideService(ProjectService, projects),
+        Effect.provideService(PullRequestService, pullRequests),
+      );
+      yield* Effect.logInfo(`hub review ${request.repository}#${request.number}`, result);
+    });
+
+    const post = (path: string, body: unknown) =>
+      http
+        .execute(
+          HttpClientRequest.post(`${base}${path}`).pipe(
+            HttpClientRequest.bearerToken(token),
+            HttpClientRequest.bodyJsonUnsafe(body),
+          ),
+        )
+        .pipe(Effect.asVoid);
+    const progress = (taskId: string, body: unknown) => post(`/v1/tasks/${taskId}/progress`, body);
+
+    const execute = Effect.fnUntraced(function* (task: HubTask) {
+      const repoDir = task.project === null ? undefined : repos[task.project];
+      if (repoDir === undefined) {
+        return yield* progress(task.taskId, {
+          status: "failed",
+          result: `no local checkout mapped for project ${task.project ?? "(none)"}`,
+        });
+      }
+      yield* progress(task.taskId, { status: "running" });
+
+      // The agent's output callback is synchronous, so events cross to the poster through a queue.
+      const chunks = yield* Queue.unbounded<string | null>();
+      const poster = yield* Effect.forkChild(
+        Effect.gen(function* () {
+          for (
+            let chunk = yield* Queue.take(chunks);
+            chunk !== null;
+            chunk = yield* Queue.take(chunks)
+          ) {
+            yield* progress(task.taskId, { chunk }).pipe(Effect.ignore);
+          }
+        }),
+      );
+      const outcome = yield* runTask({
+        task,
+        repoDir,
+        onEvent: (event: AgentEvent) => {
+          if (event.type === "text") Queue.offerUnsafe(chunks, event.text);
+          else if (event.type === "tool") Queue.offerUnsafe(chunks, `[tool: ${event.name}]`);
+        },
+      });
+      Queue.offerUnsafe(chunks, null);
+      yield* Fiber.join(poster);
+      yield* progress(task.taskId, outcome);
+    });
+
+    const session = Effect.gen(function* () {
+      const frames = yield* Queue.unbounded<Frame | null>();
+      const ws = new WebSocket(`${base.replace(/^http/, "ws")}/v1/ws`);
+      ws.onopen = () => sendJson(ws, { auth: token });
+      ws.onmessage = (message) => Queue.offerUnsafe(frames, JSON.parse(String(message.data)));
+      ws.onclose = () => Queue.offerUnsafe(frames, null);
+      ws.onerror = () => Queue.offerUnsafe(frames, null);
+      yield* Effect.addFinalizer(() => Effect.sync(() => ws.close()));
+
+      for (
+        let frame = yield* Queue.take(frames);
+        frame !== null;
+        frame = yield* Queue.take(frames)
+      ) {
+        if (frame.event === "task.run") {
+          yield* execute(frame.payload as HubTask).pipe(
+            Effect.catchCause((cause) =>
+              Effect.logWarning("hub task failed", { cause: Cause.pretty(cause) }),
+            ),
+            Effect.forkIn(scope),
+          );
+        } else if (frame.event === "review.request") {
+          const request = frame.payload as ReviewRequest;
+          yield* review(request).pipe(
+            Effect.catchCause((cause) =>
+              Effect.logWarning("hub review failed", { cause: Cause.pretty(cause) }),
+            ),
+            Effect.forkIn(scope),
+          );
+        } else if (frame.event === "task.offered") {
+          yield* Effect.logInfo(
+            `hub: ${frame.payload.from} offers task ${frame.payload.taskId}; respond via POST /v1/tasks/${frame.payload.taskId}/respond`,
+          );
+        }
+        // Acked once handed off, so a replay after reconnect cannot start the same run twice.
+        if (frame.id !== null) sendJson(ws, { ack: frame.id });
+      }
+    }).pipe(Effect.scoped);
+
+    // A dropped connection reconnects with backoff; the Hub replays whatever was not acked.
+    yield* Effect.gen(function* () {
+      let delay = Duration.seconds(1);
+      while (true) {
+        yield* session.pipe(
+          Effect.catchCause((cause) =>
+            Effect.logWarning("hub relay error", { cause: Cause.pretty(cause) }),
+          ),
+        );
+        yield* Effect.sleep(delay);
+        delay = Duration.min(Duration.times(delay, 2), MAX_BACKOFF);
+      }
+    }).pipe(Effect.forkIn(scope));
+  }),
+);
