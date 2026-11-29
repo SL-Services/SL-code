@@ -13226,5 +13226,8 @@
   "9a0d4e2bbb72187d": "Para tomar un bloque, pulsa Espacio o Intro. Muévelo con las flechas, suéltalo con Espacio o Intro y cancela con Escape.",
   "e4ed2fe1630d8098": "{item} está sobre {target}.",
   "b0fd34adb523d69c": "{item} se soltó en {target}.",
-  "f8dbc1bf18416476": "{item} vuelve a su lugar."
+  "f8dbc1bf18416476": "{item} vuelve a su lugar.",
+  "b8ba6561ccbea35a": "T3 Code {version} is available upstream",
+  "32b5f7384a47aa66": "Merge upstream/main into your fork, then push a new tag to publish the update.",
+  "fe217c748e78b360": "View release"
 }

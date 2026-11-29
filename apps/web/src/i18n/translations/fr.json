@@ -13231,5 +13231,8 @@
   "9a0d4e2bbb72187d": "Pour saisir un bloc, appuie sur Espace ou Entrée. Déplace-le avec les flèches, dépose-le avec Espace ou Entrée, et annule avec Échap.",
   "e4ed2fe1630d8098": "{item} est au-dessus de {target}.",
   "b0fd34adb523d69c": "{item} déposé sur {target}.",
-  "f8dbc1bf18416476": "{item} est revenu à sa place."
+  "f8dbc1bf18416476": "{item} est revenu à sa place.",
+  "b8ba6561ccbea35a": "T3 Code {version} est disponible en amont",
+  "32b5f7384a47aa66": "Fusionnez upstream/main dans votre fork, puis poussez un nouveau tag pour publier la mise à jour.",
+  "fe217c748e78b360": "Voir la release"
 }

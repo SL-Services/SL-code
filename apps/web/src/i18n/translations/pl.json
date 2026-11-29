@@ -13239,5 +13239,8 @@
   "9a0d4e2bbb72187d": "Aby podnieść blok, naciśnij Spację lub Enter. Przesuwaj go strzałkami, upuść Spacją lub Enterem, a anuluj Escape.",
   "e4ed2fe1630d8098": "{item} jest nad {target}.",
   "b0fd34adb523d69c": "Upuszczono {item} na {target}.",
-  "f8dbc1bf18416476": "{item} wrócił na swoje miejsce."
+  "f8dbc1bf18416476": "{item} wrócił na swoje miejsce.",
+  "b8ba6561ccbea35a": "T3 Code {version} is available upstream",
+  "32b5f7384a47aa66": "Merge upstream/main into your fork, then push a new tag to publish the update.",
+  "fe217c748e78b360": "View release"
 }

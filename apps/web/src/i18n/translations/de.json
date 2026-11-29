@@ -13231,5 +13231,8 @@
   "9a0d4e2bbb72187d": "Drücke Leertaste oder Eingabe, um einen Block aufzunehmen. Verschiebe ihn mit den Pfeiltasten, lege ihn mit Leertaste oder Eingabe ab und brich mit Escape ab.",
   "e4ed2fe1630d8098": "{item} ist über {target}.",
   "b0fd34adb523d69c": "{item} bei {target} abgelegt.",
-  "f8dbc1bf18416476": "{item} ist wieder an seinem Platz."
+  "f8dbc1bf18416476": "{item} ist wieder an seinem Platz.",
+  "b8ba6561ccbea35a": "T3 Code {version} is available upstream",
+  "32b5f7384a47aa66": "Merge upstream/main into your fork, then push a new tag to publish the update.",
+  "fe217c748e78b360": "View release"
 }
