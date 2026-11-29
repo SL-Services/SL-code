@@ -13248,5 +13248,8 @@
   "def4a3a15cd00904": "{from} asks for help",
   "47d2a8e8f21775da": "{from} asks for help on {project}",
   "7e0fe4026de94672": "Refuse",
-  "edb4ece52df96685": "Accept"
+  "edb4ece52df96685": "Accept",
+  "b8ba6561ccbea35a": "T3 Code {version} is available upstream",
+  "32b5f7384a47aa66": "Merge upstream/main into your fork, then push a new tag to publish the update.",
+  "fe217c748e78b360": "View release"
 }
