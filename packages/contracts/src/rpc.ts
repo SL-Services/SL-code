@@ -17,6 +17,7 @@ import {
   McpAppToolInfoInput,
   McpAppUpdateModelContextInput,
 } from "./mcpApps.ts";
+import { HubOfferError, HubOfferRespondInput, HubOffersListResult } from "./hubOffers.ts";
 import {
   PeerLink,
   PeerLinkClientPairingInput,
@@ -607,6 +608,8 @@ export const WS_METHODS = {
   serverGetStorageCleanupReport: "server.getStorageCleanupReport",
   serverGetDatabaseStorage: "server.getDatabaseStorage",
   serverReclaimDatabaseSpace: "server.reclaimDatabaseSpace",
+  hubOffersList: "hubOffers.list",
+  hubOffersRespond: "hubOffers.respond",
   peerLinksList: "peerLinks.list",
   peerLinksNames: "peerLinks.names",
   peerLinksLink: "peerLinks.link",
@@ -985,6 +988,18 @@ const WsServerGetDatabaseStorageRpc = Rpc.make(WS_METHODS.serverGetDatabaseStora
 const WsServerReclaimDatabaseSpaceRpc = Rpc.make(WS_METHODS.serverReclaimDatabaseSpace, {
   payload: Schema.Struct({}),
   error: Schema.Union([DatabaseReclaimError, EnvironmentAuthorizationError]),
+});
+
+const WsHubOffersListRpc = Rpc.make(WS_METHODS.hubOffersList, {
+  payload: Schema.Struct({}),
+  success: HubOffersListResult,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsHubOffersRespondRpc = Rpc.make(WS_METHODS.hubOffersRespond, {
+  payload: HubOfferRespondInput,
+  success: Schema.Struct({ status: Schema.Literals(["accepted", "refused"]) }),
+  error: Schema.Union([HubOfferError, EnvironmentAuthorizationError]),
 });
 
 const WsPeerLinksListRpc = Rpc.make(WS_METHODS.peerLinksList, {
@@ -2560,6 +2575,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerGetSettingsRpc,
   WsServerReclaimDatabaseSpaceRpc,
   WsServerUpdateSettingsRpc,
+  WsHubOffersListRpc,
+  WsHubOffersRespondRpc,
   WsPeerLinksListRpc,
   WsPeerLinksNamesRpc,
   WsPeerLinksLinkRpc,

@@ -222,6 +222,11 @@ describe("tasks and relay", () => {
       body: { to: "bob", kind: "delegate", prompt: "fix it", project: "web" },
     });
     const id = created.body.id;
+    const pending = async () =>
+      (await call("GET", "/v1/tasks/pending", { token: bob })).body.offers.map(
+        (o: any) => o.taskId,
+      );
+    expect(await pending()).toEqual([id]);
     expect(bobSocket.frames.map((f) => f.event)).toEqual(["task.offered"]);
     expect(bobSocket.frames[0]!.payload).toMatchObject({
       taskId: id,
@@ -241,6 +246,7 @@ describe("tasks and relay", () => {
         .status,
     ).toBe("accepted");
     expect(bobSocket.frames.map((f) => f.event)).toEqual(["task.offered", "task.run"]);
+    expect(await pending()).toEqual([]);
 
     await call("POST", `/v1/tasks/${id}/progress`, { token: bob, body: { chunk: "working" } });
     await call("POST", `/v1/tasks/${id}/progress`, {
