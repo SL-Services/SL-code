@@ -184,6 +184,26 @@ export function createTasks(deps: { readonly db: Db; readonly relay: Relay }) {
       return json(200, { ok: true });
     },
 
+    /** Offers still waiting for this user's answer, so a node can show them after a restart. */
+    async pending(me: User) {
+      const rows = (
+        await db.query<{ id: string; from: string; project: string | null; prompt: string }>(
+          `SELECT t.id, u.login AS "from", t.project, t.prompt FROM tasks t
+           JOIN users u ON u.id = t.from_user
+           WHERE t.to_user = $1 AND t.status = 'offered' ORDER BY t.created_at`,
+          [me.id],
+        )
+      ).rows;
+      return json(200, {
+        offers: rows.map((r) => ({
+          taskId: r.id,
+          from: r.from,
+          project: r.project,
+          prompt: r.prompt,
+        })),
+      });
+    },
+
     async get(me: User, taskId: string) {
       const task = await one<TaskRow>("SELECT * FROM tasks WHERE id = $1", [taskId]);
       if (task === undefined || (task.to_user !== me.id && task.from_user !== me.id)) {

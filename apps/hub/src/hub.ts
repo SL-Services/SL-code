@@ -183,6 +183,8 @@ export function createHub(deps: {
       return json(200, { org, members: count });
     }
 
+    if (method === "GET" && path === "/v1/tasks/pending") return tasks.pending(me);
+
     const taskRoute = /^\/v1\/tasks\/([0-9a-f-]{36})(\/respond|\/progress)?$/.exec(path);
     if (taskRoute !== null) {
       const id = taskRoute[1]!;

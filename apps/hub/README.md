@@ -48,6 +48,6 @@ Les skills arrivent dans `~/.claude/skills/hub--<nom>/`. Les tâches déléguée
 
 ## Limites connues
 
-- Les offres de délégation s'acceptent via `POST /v1/tasks/:id/respond`, pas encore dans l'interface.
+- Les offres de délégation s'acceptent dans l'application web (Réglages > Environnements, carte « Demandes d'équipe », et notification) ou via `POST /v1/tasks/:id/respond`. Pas encore sur mobile.
 - Le secret des webhooks est stocké en clair (la vérification de signature en a besoin).
 - Aucun test contre un vrai GitHub ou GitLab : les webhooks sont testés avec des événements simulés.
