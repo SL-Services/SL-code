@@ -7,6 +7,7 @@ import * as Queue from "effect/Queue";
 import * as Scope from "effect/Scope";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
+import { collectExpertise } from "../context/ExpertIndex.ts";
 import { ProjectService } from "../project/ProjectService.ts";
 import { PullRequestService } from "../pullRequest/PullRequestService.ts";
 import { reviewPullRequest, type ReviewRequest } from "./ReviewRunner.ts";
@@ -39,7 +40,12 @@ const MAX_BACKOFF = Duration.seconds(30);
  */
 export const layerHubRelay = Layer.effectDiscard(
   Effect.gen(function* () {
-    const { SL_HUB_URL: hubUrl, SL_HUB_TOKEN: token, SL_HUB_REPOS: repoMapRaw } = process.env;
+    const {
+      SL_HUB_URL: hubUrl,
+      SL_HUB_TOKEN: token,
+      SL_HUB_REPOS: repoMapRaw,
+      SL_HUB_ORG: org,
+    } = process.env;
     if (!hubUrl || !token) return;
 
     const http = yield* HttpClient.HttpClient;
@@ -64,16 +70,34 @@ export const layerHubRelay = Layer.effectDiscard(
       yield* Effect.logInfo(`hub review ${request.repository}#${request.number}`, result);
     });
 
-    const post = (path: string, body: unknown) =>
+    const send = (method: "POST" | "PUT", path: string, body: unknown) =>
       http
         .execute(
-          HttpClientRequest.post(`${base}${path}`).pipe(
+          HttpClientRequest.make(method)(`${base}${path}`).pipe(
             HttpClientRequest.bearerToken(token),
             HttpClientRequest.bodyJsonUnsafe(body),
           ),
         )
         .pipe(Effect.asVoid);
-    const progress = (taskId: string, body: unknown) => post(`/v1/tasks/${taskId}/progress`, body);
+    const progress = (taskId: string, body: unknown) =>
+      send("POST", `/v1/tasks/${taskId}/progress`, body);
+
+    // Tells the Hub who here knows which directories, so colleagues can be pointed to the right agent.
+    const reportExpertise = Effect.forEach(
+      Object.entries(repos),
+      ([project, repoDir]) =>
+        collectExpertise(repoDir).pipe(
+          Effect.flatMap((dirs) =>
+            send("PUT", `/v1/orgs/${encodeURIComponent(org ?? "")}/projects/${project}/expertise`, {
+              dirs,
+            }),
+          ),
+          Effect.catchCause((cause) =>
+            Effect.logDebug("expertise report skipped", { project, cause: Cause.pretty(cause) }),
+          ),
+        ),
+      { discard: true },
+    );
 
     const execute = Effect.fnUntraced(function* (task: HubTask) {
       const repoDir = task.project === null ? undefined : repos[task.project];
@@ -113,6 +137,7 @@ export const layerHubRelay = Layer.effectDiscard(
 
     const session = Effect.gen(function* () {
       const frames = yield* Queue.unbounded<Frame | null>();
+      if (org) yield* reportExpertise.pipe(Effect.forkIn(scope));
       const ws = new WebSocket(`${base.replace(/^http/, "ws")}/v1/ws`);
       ws.onopen = () => sendJson(ws, { auth: token });
       ws.onmessage = (message) => Queue.offerUnsafe(frames, JSON.parse(String(message.data)));
