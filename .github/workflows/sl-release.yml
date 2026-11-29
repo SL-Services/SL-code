@@ -1,8 +1,7 @@
 name: SL Code release
 
-# Pushing a tag like v1.2.3 builds the desktop app for Windows (installer .exe),
-# macOS (.dmg) and Linux (.AppImage) on GitHub-hosted runners, then publishes
-# them on a GitHub Release. Builds are unsigned: no signing secrets are needed,
+# Pushing a tag like v1.2.3 builds the desktop app for Windows (installer .exe)
+# and macOS (.dmg) on GitHub-hosted runners, then publishes them on a GitHub Release. Builds are unsigned: no signing secrets are needed,
 # so Windows SmartScreen and macOS Gatekeeper warn on first launch.
 #
 #   git tag v0.1.0 && git push origin v0.1.0
@@ -45,12 +44,6 @@ jobs:
             rust_target: aarch64-apple-darwin
             target: dmg
             arch: arm64
-          - name: Linux
-            runner: ubuntu-latest
-            platform: linux
-            rust_target: x86_64-unknown-linux-gnu
-            target: AppImage
-            arch: x64
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -64,10 +57,6 @@ jobs:
         with:
           toolchain: stable
           targets: ${{ matrix.rust_target }}
-
-      - name: Install Linux build packages
-        if: matrix.platform == 'linux'
-        run: sudo apt-get update && sudo apt-get install -y libsecret-1-dev pkg-config imagemagick
 
       - name: Build desktop app
         shell: bash
@@ -90,7 +79,6 @@ jobs:
           path: |
             release-out/*.exe
             release-out/*.dmg
-            release-out/*.AppImage
           if-no-files-found: error
           # Installers are already compressed.
           compression-level: 0
