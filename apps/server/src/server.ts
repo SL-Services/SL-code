@@ -954,7 +954,7 @@ const layerMakeRoutes = Layer.mergeAll(
   // Links agents ask for: shown in a thread from /mcp, answered over WebSocket.
   Layer.provide(PeerLinkRequests.layer),
   // Delegated tasks colleagues offered: filled by the Hub relay, answered over WebSocket.
-  Layer.provide(HubOffers.layer),
+  Layer.provide(HubOffers.layerWithStore),
   // Share the service so HTTP/WS clients single-flight reads and invalidate each other's cached patches.
   Layer.provide(layerPullRequestService),
   Layer.provide(layerThreadIssueService),
@@ -1432,9 +1432,12 @@ const layerMakeServer = Layer.unwrap(
       layerRuntimeState.pipe(Layer.provide(layerLauncher)),
       layerTailscaleServe,
       layerCloudDesiredLinkReconcile,
-      layerHubSkillSync,
-      layerHubRelay.pipe(Layer.provide(layerPullRequestService), Layer.provide(HubOffers.layer)),
-      layerDiscordBridge.pipe(Layer.provide(HubOffers.layer)),
+      layerHubSkillSync.pipe(Layer.provide(HubOffers.layerWithStore)),
+      layerHubRelay.pipe(
+        Layer.provide(layerPullRequestService),
+        Layer.provide(HubOffers.layerWithStore),
+      ),
+      layerDiscordBridge.pipe(Layer.provide(HubOffers.layerWithStore)),
       HeapSnapshot.layer,
     );
 

@@ -135,6 +135,60 @@ export const HubHistoryResult = Schema.Struct({
 });
 export type HubHistoryResult = typeof HubHistoryResult.Type;
 
+/** How this machine reaches the team Hub. Tokens are never sent back, only whether one is saved. */
+export const HubStatus = Schema.Struct({
+  configured: Schema.Boolean,
+  source: Schema.Literals(["app", "environment", "none"]),
+  url: Schema.String,
+  org: Schema.String,
+  project: Schema.String,
+  tokenSet: Schema.Boolean,
+  /** Hub project name to the local checkout agents work in. */
+  repos: Schema.Record(Schema.String, Schema.String),
+  /** Projects a teammate may take over here, on top of the Hub's own policy. */
+  controlProjects: Schema.Array(Schema.String),
+});
+export type HubStatus = typeof HubStatus.Type;
+
+export const HubConfigInput = Schema.Struct({
+  url: Schema.String,
+  org: Schema.String,
+  project: Schema.String,
+  repos: Schema.Record(Schema.String, Schema.String),
+  controlProjects: Schema.Array(Schema.String),
+  /** A Hub session token, or leave out to keep the saved one. */
+  token: Schema.optional(Schema.String),
+  /** A GitHub token, exchanged once with the Hub for a session token and never stored. */
+  githubToken: Schema.optional(Schema.String),
+  /** Also link the organization to the Hub: the first admin does this once, with `githubToken`. */
+  linkOrganization: Schema.optional(Schema.Boolean),
+});
+export type HubConfigInput = typeof HubConfigInput.Type;
+
+export const DiscordConnection = Schema.Literals(["off", "connecting", "connected"]);
+
+/** The Discord bot's setup. The token is never sent back, only whether one is saved. */
+export const DiscordStatus = Schema.Struct({
+  configured: Schema.Boolean,
+  /** Where the settings come from: saved in the app, or the server's environment variables. */
+  source: Schema.Literals(["app", "environment", "none"]),
+  connection: DiscordConnection,
+  tokenSet: Schema.Boolean,
+  allowed: Schema.Array(Schema.String),
+  channel: Schema.String,
+  guild: Schema.String,
+});
+export type DiscordStatus = typeof DiscordStatus.Type;
+
+export const DiscordConfigInput = Schema.Struct({
+  /** Left out to keep the saved token. */
+  token: Schema.optional(Schema.String),
+  allowed: Schema.Array(Schema.String),
+  channel: Schema.String,
+  guild: Schema.String,
+});
+export type DiscordConfigInput = typeof DiscordConfigInput.Type;
+
 /** A shared `SKILL.md`. `project` is null for an org-wide skill. */
 export const HubSkill = Schema.Struct({
   name: TrimmedNonEmptyString,
@@ -157,7 +211,14 @@ export const HubSkillPublishInput = Schema.Struct({
 export type HubSkillPublishInput = typeof HubSkillPublishInput.Type;
 
 export class HubOfferError extends Schema.TaggedError<HubOfferError>()("HubOfferError", {
-  reason: Schema.Literals(["not_configured", "unknown_offer", "hub_unreachable", "hub_refused"]),
+  reason: Schema.Literals([
+    "not_configured",
+    "unknown_offer",
+    "hub_unreachable",
+    "hub_refused",
+    "invalid_config",
+    "login_failed",
+  ]),
   /** The Hub's own explanation when it refused, e.g. the recipient's policy. */
   detail: Schema.optional(Schema.String),
 }) {}

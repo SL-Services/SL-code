@@ -8,6 +8,8 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
+import { HubOffers } from "./HubOffers.ts";
+
 export interface HubSkill {
   readonly name: string;
   readonly content: string;
@@ -60,31 +62,27 @@ const HubSkills = Schema.Struct({
 const SYNC_INTERVAL = "5 minutes";
 
 /**
- * Opt-in via SL_HUB_URL, SL_HUB_TOKEN and SL_HUB_ORG (plus SL_HUB_PROJECT for project skills).
- * shortcut: env-only config and polling; move to server settings and a Hub WebSocket push later.
+ * Mirrors the team's skills for the Hub setup saved in the app (or the SL_HUB_* environment
+ * variables). Nothing runs until a Hub with an organization is set up.
+ * shortcut: polling; move to a Hub WebSocket push later.
  */
 export const layerHubSkillSync = Layer.effectDiscard(
   Effect.gen(function* () {
-    const {
-      SL_HUB_URL: hubUrl,
-      SL_HUB_TOKEN: token,
-      SL_HUB_ORG: org,
-      SL_HUB_PROJECT: project,
-    } = process.env;
-    if (!hubUrl || !token || !org) return;
-
     const http = yield* HttpClient.HttpClient;
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const home = yield* HostProcess.HomeDirectory;
-    const query = project ? `?project=${encodeURIComponent(project)}` : "";
+    const offers = yield* HubOffers;
 
     const syncOnce = Effect.gen(function* () {
+      const config = yield* offers.hubConfig;
+      if (config === undefined || config.org === "") return;
+      const query = config.project ? `?project=${encodeURIComponent(config.project)}` : "";
       const request = HttpClientRequest.bearerToken(
         HttpClientRequest.get(
-          `${hubUrl.replace(/\/$/, "")}/v1/orgs/${encodeURIComponent(org)}/skills${query}`,
+          `${config.url.replace(/\/$/, "")}/v1/orgs/${encodeURIComponent(config.org)}/skills${query}`,
         ),
-        token,
+        config.token,
       );
       const response = yield* http
         .execute(request)
