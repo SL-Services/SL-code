@@ -557,6 +557,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "composer-usage-bars",
+    title: msg("Usage and context bars"),
+    to: "/settings/chat",
+    searchTerms: [msg("context window session weekly limit usage bars composer show hide status")],
+  },
+  {
     id: "screen-reader-window-title",
     title: msg("Screen reader window title"),
     to: "/settings/chat",
