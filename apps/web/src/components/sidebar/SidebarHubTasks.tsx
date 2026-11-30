@@ -4,6 +4,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import { useNavigate } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import { ChevronRightIcon, UsersIcon } from "lucide-react";
 import { useRef, useState } from "react";
@@ -50,7 +51,21 @@ function HubTasksEntry({ environmentId }: { readonly environmentId: EnvironmentI
     useMessages(),
   );
   const [open, setOpen] = useState(false);
-  if (!members.data?.configured) return null;
+  const navigate = useNavigate();
+  if (!members.data?.configured) {
+    // Without a Hub the team features have nothing to talk to, so the entry leads to its setup.
+    return (
+      <Button
+        variant="ghost"
+        size="xs"
+        className="w-full justify-start"
+        onClick={() => void navigate({ to: "/settings/connections" })}
+      >
+        <UsersIcon className="me-2 size-3.5" aria-hidden />
+        {gt("Connect your team Hub")}
+      </Button>
+    );
+  }
   return (
     <div className="rounded-lg border border-border/60">
       <Button
