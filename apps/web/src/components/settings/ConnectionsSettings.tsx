@@ -51,6 +51,8 @@ import { EnvironmentIconMenu } from "./EnvironmentIconPicker";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { EnvironmentsMap } from "./EnvironmentsMap";
 import { HubOffersSettings } from "./HubOffersSettings";
+import { DiscordSettings } from "./DiscordSettings";
+import { HubConnectionSettings } from "./HubConnectionSettings";
 import { HubPolicySettings } from "./HubPolicySettings";
 import { LinkedEnvironmentsSettings } from "./LinkedEnvironmentsSettings";
 import { addEnvironmentPrefillAtom } from "~/state/linkedThreadView";
@@ -1940,6 +1942,18 @@ function ConnectionsSettingsContent({
           }}
         />
       ) : null}
+      {hubOfferHosts.slice(0, 1).map((environment) => (
+        <HubConnectionSettings
+          key={environment.environmentId}
+          environmentId={environment.environmentId}
+        />
+      ))}
+      {hubOfferHosts.slice(0, 1).map((environment) => (
+        <DiscordSettings
+          key={environment.environmentId}
+          environmentId={environment.environmentId}
+        />
+      ))}
       {hubOfferHosts.map((environment) => (
         <HubPolicySettings
           key={environment.environmentId}

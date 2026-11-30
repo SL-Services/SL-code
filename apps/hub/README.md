@@ -11,6 +11,10 @@ DATABASE_URL=postgres://postgres:dev@localhost:55432/postgres PORT=8787 node app
 
 Les migrations (`migrations/*.sql`) s'appliquent au démarrage.
 
+### Sur le tailnet de l'équipe
+
+`sh apps/hub/start-tailnet.sh` (à la racine du dépôt) lance Postgres dans Docker puis le Hub sur le port 8787. Les membres connectés au VPN Tailscale l'atteignent à `http://drs-mbp-m1.clouded-nase.ts.net:8787`, adresse préremplie dans l'application. Le Hub écoute sur toutes les interfaces : n'ouvrez pas ce port hors du tailnet.
+
 ## Démarrage rapide
 
 1. Se connecter avec un token GitHub (scope `read:org`, par exemple `gh auth token`) :
@@ -66,7 +70,7 @@ Les instructions d'une même `session` reprennent la même conversation de l'age
 
 ## Piloter depuis Discord
 
-Le serveur local peut se brancher à un bot Discord (aucune dépendance, connexion sortante uniquement) :
+Le serveur local peut se brancher à un bot Discord (aucune dépendance, connexion sortante uniquement). Tout se règle dans l'application : **Réglages > Environnements > Discord** (jeton, vos identifiants autorisés, salon et serveur facultatifs, puis « Enregistrer et connecter »). Le jeton est gardé dans le magasin de secrets du serveur et ne revient jamais à l'écran. Changer la configuration relance le bot, « Déconnecter » l'arrête. Pour un serveur sans interface, les variables d'environnement restent possibles :
 
 | Variable             | Rôle                                                                                   |
 | -------------------- | -------------------------------------------------------------------------------------- |
@@ -76,3 +80,7 @@ Le serveur local peut se brancher à un bot Discord (aucune dépendance, connexi
 | `SL_DISCORD_GUILD`   | serveur où enregistrer les commandes tout de suite (sinon globales, parfois plus lent) |
 
 Sans `SL_DISCORD_ALLOWED`, rien ne démarre. Invitez le bot avec le scope `applications.commands` (et `bot` pour écrire dans un salon). Commandes : `/delegate`, `/control`, `/ask`, `/stop`, `/tasks`. Les demandes en attente arrivent avec les boutons **Accept** et **Refuse**, et chaque tâche envoyée est suivie dans le salon. Les politiques du Hub s'appliquent comme dans l'application ; le Vault n'est jamais exposé à Discord.
+
+## Brancher l'application au Hub
+
+Dans l'application : **Réglages > Environnements > Team Hub**. Renseignez l'adresse du Hub, l'organisation GitHub, un jeton GitHub (échangé une seule fois contre une session du Hub, jamais conservé), vos checkouts locaux (`projet=/chemin`) et, si vous l'acceptez, les projets que des collègues peuvent prendre en main. L'enregistrement s'applique tout de suite : relais, synchronisation des skills et demandes suivent, sans redémarrage. Le jeton de session est gardé dans le magasin de secrets du serveur. Tant que le Hub n'est pas connecté, le panneau latéral affiche « Connect your team Hub », qui mène à ce réglage. Les variables `SL_HUB_*` restent possibles pour un serveur sans interface.

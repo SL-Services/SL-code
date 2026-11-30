@@ -241,4 +241,156 @@ describe("HubOffers", () => {
       expect((yield* offers.history).tasks).toEqual([]);
     }).pipe(Effect.provide(testLayer));
   });
+
+  it.effect("keeps the Discord setup, hides the token and refuses typos", () => {
+    const { layer: testLayer } = setup(200);
+    return Effect.gen(function* () {
+      const offers = yield* HubOffers;
+      expect((yield* offers.discordStatus).configured).toBe(false);
+
+      const bad = yield* offers
+        .setDiscord({ token: "abc", allowed: ["not-a-number"], channel: "", guild: "" })
+        .pipe(Effect.flip);
+      expect(bad.reason).toBe("invalid_config");
+      const noToken = yield* offers
+        .setDiscord({ allowed: ["123456789012345678"], channel: "", guild: "" })
+        .pipe(Effect.flip);
+      expect(noToken.reason).toBe("invalid_config");
+
+      yield* offers.setDiscord({
+        token: " bot-token ",
+        allowed: ["123456789012345678"],
+        channel: "",
+        guild: "987654321098765432",
+      });
+      expect(yield* offers.discordConfig).toEqual({
+        token: "bot-token",
+        allowed: ["123456789012345678"],
+        channel: "",
+        guild: "987654321098765432",
+      });
+      const status = yield* offers.discordStatus;
+      expect(status).toMatchObject({ configured: true, source: "app", tokenSet: true });
+      expect(JSON.stringify(status)).not.toContain("bot-token");
+
+      // Saving again without a token keeps the saved one.
+      yield* offers.setDiscord({ allowed: ["123456789012345679"], channel: "", guild: "" });
+      expect((yield* offers.discordConfig)?.token).toBe("bot-token");
+
+      yield* offers.setDiscordConnection("connected");
+      expect((yield* offers.discordStatus).connection).toBe("connected");
+      yield* offers.clearDiscord;
+      expect((yield* offers.discordStatus).configured).toBe(false);
+    }).pipe(Effect.provide(testLayer));
+  });
+
+  it.effect("sets the Hub up from the app and the requests follow it at once", () => {
+    const { requests, layer: testLayer } = setup(200, false, {
+      token: "session-1",
+      members: [{ login: "ada", name: null, role: "member", online: true }],
+    });
+    return Effect.gen(function* () {
+      const offers = yield* HubOffers;
+      expect((yield* offers.hubStatus).configured).toBe(false);
+      expect((yield* offers.members).configured).toBe(false);
+
+      const bad = yield* offers
+        .setHub({ url: "not a url", org: "acme", project: "", repos: {}, controlProjects: [] })
+        .pipe(Effect.flip);
+      expect(bad.reason).toBe("invalid_config");
+      const noToken = yield* offers
+        .setHub({
+          url: "http://hub.test/",
+          org: "acme",
+          project: "",
+          repos: {},
+          controlProjects: [],
+        })
+        .pipe(Effect.flip);
+      expect(noToken.reason).toBe("invalid_config");
+
+      yield* offers.setHub({
+        url: "http://hub.test/",
+        org: "Acme",
+        project: "web",
+        repos: { web: "/work/web" },
+        controlProjects: ["web"],
+        githubToken: "ghp_secret",
+      });
+      // The GitHub token went to the Hub once and was not kept.
+      expect(requests[0]).toMatchObject({
+        url: "http://hub.test/v1/auth/github",
+        body: { token: "ghp_secret" },
+      });
+      const status = yield* offers.hubStatus;
+      expect(status).toMatchObject({
+        configured: true,
+        source: "app",
+        url: "http://hub.test",
+        org: "acme",
+        repos: { web: "/work/web" },
+        controlProjects: ["web"],
+      });
+      expect(JSON.stringify(status)).not.toContain("session-1");
+      expect(JSON.stringify(status)).not.toContain("ghp_secret");
+
+      // Requests use the new setup without a restart.
+      expect((yield* offers.members).configured).toBe(true);
+      expect(requests.at(-1)).toMatchObject({
+        url: "http://hub.test/v1/orgs/acme/members",
+        auth: "Bearer session-1",
+      });
+
+      // Saving again without a token keeps the saved one for the same Hub only.
+      yield* offers.setHub({
+        url: "http://hub.test",
+        org: "acme",
+        project: "",
+        repos: {},
+        controlProjects: [],
+      });
+      expect((yield* offers.hubConfig)?.token).toBe("session-1");
+      const moved = yield* offers
+        .setHub({
+          url: "http://other.test",
+          org: "acme",
+          project: "",
+          repos: {},
+          controlProjects: [],
+        })
+        .pipe(Effect.flip);
+      expect(moved.reason).toBe("invalid_config");
+
+      yield* offers.clearHub;
+      expect((yield* offers.members).configured).toBe(false);
+    }).pipe(Effect.provide(testLayer));
+  });
+
+  it.effect("links the organization to the Hub when asked, and says why the Hub refuses", () => {
+    const { requests, layer: testLayer } = setup(200, false, { token: "session-1" });
+    return Effect.gen(function* () {
+      const offers = yield* HubOffers;
+      const input = {
+        url: "http://hub.test",
+        org: "acme",
+        project: "",
+        repos: {},
+        controlProjects: [],
+        githubToken: "ghp_secret",
+      };
+      // Linking needs the GitHub token that proves the account administers the organization.
+      const without = yield* offers
+        .setHub({ ...input, githubToken: undefined, linkOrganization: true })
+        .pipe(Effect.flip);
+      expect(without.reason).toBe("invalid_config");
+
+      yield* offers.setHub({ ...input, linkOrganization: true });
+      expect(requests[1]).toMatchObject({
+        url: "http://hub.test/v1/orgs",
+        auth: "Bearer session-1",
+        body: { githubLogin: "acme", githubToken: "ghp_secret" },
+      });
+      expect((yield* offers.hubStatus).configured).toBe(true);
+    }).pipe(Effect.provide(testLayer));
+  });
 });

@@ -2,6 +2,10 @@ import {
   HubOfferError,
   HubMember,
   HubSkill,
+  type DiscordConfigInput,
+  type HubConfigInput,
+  type HubStatus,
+  type DiscordStatus,
   type HubPolicyInput,
   type HubRunningTask,
   type HubSkillPublishInput,
@@ -18,9 +22,56 @@ import {
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+
+/** How this machine reaches the Hub, as the relay, skill sync and requests run it. */
+export interface HubConfig {
+  readonly url: string;
+  readonly token: string;
+  readonly org: string;
+  readonly project: string;
+  readonly repos: Readonly<Record<string, string>>;
+  readonly controlProjects: ReadonlyArray<string>;
+}
+const HUB_SECRET = "hub-config";
+const HubStored = Schema.fromJsonString(
+  Schema.Struct({
+    url: Schema.String,
+    token: Schema.String,
+    org: Schema.String,
+    project: Schema.String,
+    repos: Schema.Record(Schema.String, Schema.String),
+    controlProjects: Schema.Array(Schema.String),
+  }),
+);
+const decodeHub = Schema.decodeOption(HubStored);
+const encodeHub = Schema.encodeEffect(HubStored);
+const PROJECT_NAME = /^[a-z0-9-]+$/;
+
+/** The Discord bot's settings as the bridge runs them. */
+export interface DiscordConfig {
+  readonly token: string;
+  readonly allowed: ReadonlyArray<string>;
+  readonly channel: string;
+  readonly guild: string;
+}
+const DISCORD_SECRET = "discord-config";
+const DiscordStored = Schema.fromJsonString(
+  Schema.Struct({
+    token: Schema.String,
+    allowed: Schema.Array(Schema.String),
+    channel: Schema.String,
+    guild: Schema.String,
+  }),
+);
+const decodeDiscord = Schema.decodeOption(DiscordStored);
+const encodeDiscord = Schema.encodeEffect(DiscordStored);
+const SNOWFLAKE = /^\d{15,25}$/;
 
 /** Streamed output kept per sent task: enough to see what the colleague's agent is doing. */
 const MAX_OUTPUT = 8_000;
@@ -55,6 +106,17 @@ export class HubOffers extends Context.Service<
     readonly history: Effect.Effect<HubHistoryResult, HubOfferError>;
     /** Stops a task that has not finished, whichever side of it this machine is. */
     readonly cancel: (taskId: string) => Effect.Effect<void, HubOfferError>;
+    /** What the bridge runs: the setup saved in the app, else the server's environment variables. */
+    readonly discordConfig: Effect.Effect<DiscordConfig | undefined>;
+    readonly discordStatus: Effect.Effect<DiscordStatus>;
+    readonly setDiscord: (input: DiscordConfigInput) => Effect.Effect<void, HubOfferError>;
+    readonly clearDiscord: Effect.Effect<void, HubOfferError>;
+    readonly setDiscordConnection: (state: DiscordStatus["connection"]) => Effect.Effect<void>;
+    /** The setup the relay, skill sync and requests run: saved in the app, else the environment. */
+    readonly hubConfig: Effect.Effect<HubConfig | undefined>;
+    readonly hubStatus: Effect.Effect<HubStatus>;
+    readonly setHub: (input: HubConfigInput) => Effect.Effect<void, HubOfferError>;
+    readonly clearHub: Effect.Effect<void, HubOfferError>;
     readonly listSent: Effect.Effect<HubSentTasksResult>;
     readonly create: (input: HubTaskCreateInput) => Effect.Effect<HubSentTask, HubOfferError>;
     /** Applies a status change the Hub relayed for a task this machine sent. */
@@ -74,17 +136,55 @@ export const layer = Layer.effect(
   HubOffers,
   Effect.gen(function* () {
     const {
-      SL_HUB_URL: hubUrl,
-      SL_HUB_TOKEN: token,
-      SL_HUB_ORG: org,
-      SL_HUB_PROJECT: skillProject,
+      SL_HUB_URL: envHubUrl,
+      SL_HUB_TOKEN: envHubToken,
+      SL_HUB_ORG: envHubOrg,
+      SL_HUB_PROJECT: envSkillProject,
+      SL_HUB_REPOS: envRepos,
+      SL_HUB_CONTROL_PROJECTS: envControl,
     } = process.env;
-    const configured = Boolean(hubUrl && token);
+    // These follow the saved setup, so a change in the app reaches every request at once.
+    let hubUrl: string | undefined = envHubUrl;
+    let token: string | undefined = envHubToken;
+    let org: string | undefined = envHubOrg;
+    let skillProject: string | undefined = envSkillProject;
+    let configured = Boolean(hubUrl && token);
     const http = yield* HttpClient.HttpClient;
     const offers = yield* Ref.make(new Map<string, HubOffer>());
     const sent = yield* Ref.make(new Map<string, HubSentTask>());
     const running = yield* Ref.make(new Map<string, HubRunningTask>());
-    const base = hubUrl?.replace(/\/$/, "") ?? "";
+    const discordConnection = yield* Ref.make<DiscordStatus["connection"]>("off");
+    // Without a secret store (tests, embedded use) the setup lives in memory only.
+    const secretStore = yield* Effect.serviceOption(ServerSecretStore.ServerSecretStore);
+    const discordMemory = yield* Ref.make<DiscordConfig | undefined>(undefined);
+    const savedDiscord: Effect.Effect<DiscordConfig | undefined> = Option.match(secretStore, {
+      onNone: () => Ref.get(discordMemory),
+      onSome: (store) =>
+        store.get(DISCORD_SECRET).pipe(
+          Effect.map((bytes) =>
+            Option.flatMap(bytes, (found) => decodeDiscord(new TextDecoder().decode(found))).pipe(
+              Option.getOrUndefined,
+            ),
+          ),
+          Effect.orElseSucceed(() => undefined),
+        ),
+    });
+    const environmentDiscord = (): DiscordConfig | undefined => {
+      const { SL_DISCORD_TOKEN: envToken, SL_DISCORD_ALLOWED: envAllowed } = process.env;
+      const allowed = (envAllowed ?? "")
+        .split(",")
+        .map((id) => id.trim())
+        .filter(Boolean);
+      return envToken && allowed.length > 0
+        ? {
+            token: envToken,
+            allowed,
+            channel: process.env.SL_DISCORD_CHANNEL ?? "",
+            guild: process.env.SL_DISCORD_GUILD ?? "",
+          }
+        : undefined;
+    };
+    let base = hubUrl?.replace(/\/$/, "") ?? "";
 
     const patchSent = (taskId: string, change: (task: HubSentTask) => HubSentTask) =>
       Ref.update(sent, (current) => {
@@ -105,6 +205,51 @@ export const layer = Layer.effect(
         next.delete(taskId);
         return next;
       });
+
+    const hubMemory = yield* Ref.make<HubConfig | undefined>(undefined);
+    const savedHub: Effect.Effect<HubConfig | undefined> = Option.match(secretStore, {
+      onNone: () => Ref.get(hubMemory),
+      onSome: (store) =>
+        store.get(HUB_SECRET).pipe(
+          Effect.map((bytes) =>
+            Option.flatMap(bytes, (found) => decodeHub(new TextDecoder().decode(found))).pipe(
+              Option.getOrUndefined,
+            ),
+          ),
+          Effect.orElseSucceed(() => undefined),
+        ),
+    });
+    const environmentHub = (): HubConfig | undefined => {
+      if (!envHubUrl || !envHubToken) return undefined;
+      let repos: Record<string, string> = {};
+      try {
+        const parsed = JSON.parse(envRepos ?? "{}");
+        if (typeof parsed === "object" && parsed !== null) repos = parsed;
+      } catch {
+        repos = {};
+      }
+      return {
+        url: envHubUrl,
+        token: envHubToken,
+        org: envHubOrg ?? "",
+        project: envSkillProject ?? "",
+        repos,
+        controlProjects: (envControl ?? "")
+          .split(",")
+          .map((name) => name.trim())
+          .filter(Boolean),
+      };
+    };
+    const currentHub = Effect.map(savedHub, (saved) => saved ?? environmentHub());
+    const applyHub = (config: HubConfig | undefined) => {
+      hubUrl = config?.url;
+      token = config?.token;
+      org = config?.org || undefined;
+      skillProject = config?.project || undefined;
+      configured = Boolean(hubUrl && token);
+      base = hubUrl?.replace(/\/$/, "") ?? "";
+    };
+    yield* Effect.map(currentHub, applyHub);
 
     return HubOffers.of({
       list: Ref.get(offers).pipe(
@@ -264,6 +409,173 @@ export const layer = Layer.effect(
         }
         return { name: String(body.name), version: Number(body.version) };
       }),
+      hubConfig: currentHub,
+      hubStatus: Effect.gen(function* () {
+        const saved = yield* savedHub;
+        const config = saved ?? environmentHub();
+        return {
+          configured: config !== undefined,
+          source:
+            saved !== undefined
+              ? ("app" as const)
+              : config !== undefined
+                ? ("environment" as const)
+                : ("none" as const),
+          url: config?.url ?? "",
+          org: config?.org ?? "",
+          project: config?.project ?? "",
+          tokenSet: config !== undefined,
+          repos: config?.repos ?? {},
+          controlProjects: config?.controlProjects ?? [],
+        };
+      }),
+      setHub: Effect.fnUntraced(function* (input) {
+        const existing = yield* currentHub;
+        const url = input.url.trim().replace(/\/$/, "");
+        const orgName = input.org.trim().toLowerCase();
+        const project = input.project.trim();
+        const repos = Object.fromEntries(
+          Object.entries(input.repos)
+            .map(([name, dir]) => [name.trim(), dir.trim()] as const)
+            .filter(([name, dir]) => name !== "" || dir !== ""),
+        );
+        const controlProjects = input.controlProjects.map((name) => name.trim()).filter(Boolean);
+        if (
+          !/^https?:\/\/\S+$/.test(url) ||
+          !PROJECT_NAME.test(orgName) ||
+          (project !== "" && !PROJECT_NAME.test(project)) ||
+          !Object.entries(repos).every(([name, dir]) => PROJECT_NAME.test(name) && dir !== "") ||
+          !controlProjects.every((name) => PROJECT_NAME.test(name))
+        ) {
+          return yield* new HubOfferError({ reason: "invalid_config" });
+        }
+        let sessionToken = input.token?.trim() ?? "";
+        const githubToken = input.githubToken?.trim() ?? "";
+        if (githubToken !== "") {
+          // The GitHub token proves who this is once; only the Hub's own session token is kept.
+          const login = yield* http
+            .execute(
+              HttpClientRequest.post(`${url}/v1/auth/github`).pipe(
+                HttpClientRequest.bodyJsonUnsafe({ token: githubToken }),
+              ),
+            )
+            .pipe(Effect.mapError(() => new HubOfferError({ reason: "hub_unreachable" })));
+          const body: any = yield* login.json.pipe(Effect.orElseSucceed(() => ({})));
+          if (login.status < 200 || login.status >= 300 || typeof body?.token !== "string") {
+            return yield* new HubOfferError({
+              reason: "login_failed",
+              ...(typeof body?.error === "string" ? { detail: body.error } : {}),
+            });
+          }
+          sessionToken = body.token;
+        }
+        if (input.linkOrganization === true) {
+          if (githubToken === "") return yield* new HubOfferError({ reason: "invalid_config" });
+          // The Hub checks live that this GitHub account administers the organization.
+          const link = yield* http
+            .execute(
+              HttpClientRequest.post(`${url}/v1/orgs`).pipe(
+                HttpClientRequest.bearerToken(sessionToken),
+                HttpClientRequest.bodyJsonUnsafe({ githubLogin: orgName, githubToken }),
+              ),
+            )
+            .pipe(Effect.mapError(() => new HubOfferError({ reason: "hub_unreachable" })));
+          if (link.status < 200 || link.status >= 300) {
+            const body: any = yield* link.json.pipe(Effect.orElseSucceed(() => ({})));
+            return yield* new HubOfferError({
+              reason: "hub_refused",
+              ...(typeof body?.error === "string" ? { detail: body.error } : {}),
+            });
+          }
+        }
+        // A saved token belongs to the Hub it was issued by, so it never follows a new address.
+        if (sessionToken === "" && existing?.url === url) sessionToken = existing.token;
+        if (sessionToken === "") return yield* new HubOfferError({ reason: "invalid_config" });
+        const config: HubConfig = {
+          url,
+          token: sessionToken,
+          org: orgName,
+          project,
+          repos,
+          controlProjects,
+        };
+        yield* Option.match(secretStore, {
+          onNone: () => Ref.set(hubMemory, config),
+          onSome: (store) =>
+            encodeHub(config).pipe(
+              Effect.orDie,
+              Effect.flatMap((json) => store.set(HUB_SECRET, new TextEncoder().encode(json))),
+              Effect.mapError(() => new HubOfferError({ reason: "invalid_config" })),
+            ),
+        });
+        applyHub(config);
+      }),
+      clearHub: Effect.gen(function* () {
+        yield* Option.match(secretStore, {
+          onNone: () => Ref.set(hubMemory, undefined),
+          onSome: (store) =>
+            store
+              .remove(HUB_SECRET)
+              .pipe(Effect.mapError(() => new HubOfferError({ reason: "invalid_config" }))),
+        });
+        applyHub(environmentHub());
+      }),
+      discordConfig: Effect.map(savedDiscord, (saved) => saved ?? environmentDiscord()),
+      discordStatus: Effect.gen(function* () {
+        const saved = yield* savedDiscord;
+        const config = saved ?? environmentDiscord();
+        return {
+          configured: config !== undefined,
+          source:
+            saved !== undefined
+              ? ("app" as const)
+              : config !== undefined
+                ? ("environment" as const)
+                : ("none" as const),
+          connection: config === undefined ? ("off" as const) : yield* Ref.get(discordConnection),
+          tokenSet: config !== undefined,
+          allowed: config?.allowed ?? [],
+          channel: config?.channel ?? "",
+          guild: config?.guild ?? "",
+        };
+      }),
+      setDiscord: Effect.fnUntraced(function* (input) {
+        const current = yield* savedDiscord;
+        const token = input.token?.trim() || current?.token || "";
+        const allowed = input.allowed.map((id) => id.trim()).filter(Boolean);
+        const channel = input.channel.trim();
+        const guild = input.guild.trim();
+        // Ids are numbers Discord hands out; anything else is a typo, not a user to trust.
+        if (
+          token === "" ||
+          allowed.length === 0 ||
+          !allowed.every((id) => SNOWFLAKE.test(id)) ||
+          (channel !== "" && !SNOWFLAKE.test(channel)) ||
+          (guild !== "" && !SNOWFLAKE.test(guild))
+        ) {
+          return yield* new HubOfferError({ reason: "invalid_config" });
+        }
+        const config: DiscordConfig = { token, allowed, channel, guild };
+        yield* Option.match(secretStore, {
+          onNone: () => Ref.set(discordMemory, config),
+          onSome: (store) =>
+            encodeDiscord(config).pipe(
+              Effect.orDie,
+              Effect.flatMap((json) => store.set(DISCORD_SECRET, new TextEncoder().encode(json))),
+              Effect.mapError(() => new HubOfferError({ reason: "invalid_config" })),
+            ),
+        });
+      }),
+      clearDiscord: Option.match(secretStore, {
+        onNone: () => Ref.set(discordMemory, undefined),
+        onSome: (store) =>
+          store
+            .remove(DISCORD_SECRET)
+            .pipe(Effect.mapError(() => new HubOfferError({ reason: "invalid_config" }))),
+      }),
+      setDiscordConnection: Effect.fn("HubOffers.setDiscordConnection")(function* (state) {
+        yield* Ref.set(discordConnection, state);
+      }),
       listSent: Ref.get(sent).pipe(
         Effect.map((current) => ({ configured, tasks: [...current.values()].reverse() })),
       ),
@@ -337,3 +649,6 @@ export const layer = Layer.effect(
     });
   }),
 );
+
+/** The same service with the secret store behind it, so the Discord setup survives a restart. */
+export const layerWithStore = layer.pipe(Layer.provide(ServerSecretStore.layer));

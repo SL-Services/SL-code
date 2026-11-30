@@ -606,6 +606,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.screenReaderWindowTitle !== DEFAULT_UNIFIED_SETTINGS.screenReaderWindowTitle
       ? [gt("Screen reader window title")]
       : []),
+    ...(settings.composerUsageBarsVisible !== DEFAULT_UNIFIED_SETTINGS.composerUsageBarsVisible
+      ? [gt("Usage and context bars")]
+      : []),
     ...(settings.responseStreamingMode !== DEFAULT_UNIFIED_SETTINGS.responseStreamingMode
       ? [gt("Response streaming")]
       : []),
@@ -733,6 +736,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       toolCallVisibility: DEFAULT_UNIFIED_SETTINGS.toolCallVisibility,
       screenReaderAnnouncements: DEFAULT_UNIFIED_SETTINGS.screenReaderAnnouncements,
       screenReaderWindowTitle: DEFAULT_UNIFIED_SETTINGS.screenReaderWindowTitle,
+      composerUsageBarsVisible: DEFAULT_UNIFIED_SETTINGS.composerUsageBarsVisible,
       environmentIdentificationMode: DEFAULT_UNIFIED_SETTINGS.environmentIdentificationMode,
       glassOpacity: DEFAULT_UNIFIED_SETTINGS.glassOpacity,
       panelAnimationDurationMs: DEFAULT_UNIFIED_SETTINGS.panelAnimationDurationMs,
@@ -1474,6 +1478,10 @@ export function ChatSettingsPanel() {
         <ToolCallVisibilityRow />
       </SettingsSection>
 
+      <SettingsSection id="composer" title={gt("Composer")}>
+        <ComposerUsageBarsRow />
+      </SettingsSection>
+
       <SettingsSection id="screen-reader" title={gt("Screen reader")}>
         <ScreenReaderAnnouncementsRow />
         <ScreenReaderWindowTitleRow />
@@ -1597,6 +1605,40 @@ function ScreenReaderAnnouncementsRow() {
             ))}
           </SelectPopup>
         </Select>
+      }
+    />
+  );
+}
+
+function ComposerUsageBarsRow() {
+  const setting = useSearchableSetting();
+  const gt = useGT();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  return (
+    <SettingsRow
+      {...setting("composer-usage-bars")}
+      description={gt(
+        "Show how full the context window is, and how much of your session and weekly limits is left, above the composer.",
+      )}
+      resetAction={
+        settings.composerUsageBarsVisible !== DEFAULT_UNIFIED_SETTINGS.composerUsageBarsVisible ? (
+          <SettingResetButton
+            ariaLabel={gt("Reset usage and context bars to default")}
+            onClick={() =>
+              updateSettings({
+                composerUsageBarsVisible: DEFAULT_UNIFIED_SETTINGS.composerUsageBarsVisible,
+              })
+            }
+          />
+        ) : null
+      }
+      control={
+        <Switch
+          checked={settings.composerUsageBarsVisible}
+          onCheckedChange={(checked) => updateSettings({ composerUsageBarsVisible: checked })}
+          aria-label={gt("Usage and context bars")}
+        />
       }
     />
   );
