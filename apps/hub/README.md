@@ -15,13 +15,24 @@ Les migrations (`migrations/*.sql`) s'appliquent au démarrage.
 
 `sh apps/hub/start-tailnet.sh` (à la racine du dépôt) lance Postgres dans Docker puis le Hub sur le port 8787. Les membres connectés au VPN Tailscale l'atteignent à `http://<machine>:8787`, où `<machine>` est le nom MagicDNS de l'hôte (`tailscale status`). Le dépôt est public : partagez cette adresse en dehors, chacun la saisit une fois dans l'application. Le Hub écoute sur toutes les interfaces : n'ouvrez pas ce port hors du tailnet.
 
+## Connexion
+
+On entre avec son compte GitHub et son statut dans l'organisation GitHub. Rien à créer chez GitHub, rien à coller.
+
+1. Le serveur local prend le jeton GitHub de la machine : `GH_TOKEN` ou `GITHUB_TOKEN`, sinon `gh auth token`.
+2. Il l'envoie une fois au Hub : `POST /v1/auth/github {"token": "...", "org": "mon-org"}`. Ni lui ni le Hub ne le gardent.
+3. Le Hub demande à GitHub qui c'est et son statut dans `org` :
+   - pas membre actif : 403 ;
+   - organisation absente du Hub : un admin GitHub l'ajoute, un membre reçoit 403 ;
+   - sinon son rôle (`admin` ou `member`) est mis à jour et le Hub rend un jeton de session (30 jours).
+4. Le serveur local garde ce jeton de session. Sans GitHub sur la machine, il garde la session déjà enregistrée pour ce Hub.
+
+Le jeton doit lire l'appartenance : `gh auth login` le fait par défaut (`read:org`), un jeton à granularité fine demande `Members: read`. Un départ de l'organisation GitHub bloque la reconnexion ; `POST /v1/orgs/:org/sync` (admin, `{"githubToken": "..."}`) retire aussi l'accès tout de suite.
+
 ## Démarrage rapide
 
-1. Se connecter avec un token GitHub (scope `read:org`, par exemple `gh auth token`) :
-   `POST /v1/auth/github {"token": "..."}` renvoie un jeton de session.
-2. Lier l'organisation (admin GitHub) :
-   `POST /v1/orgs {"githubLogin": "mon-org", "githubToken": "..."}`. Les membres et leurs rôles sont copiés ; `POST /v1/orgs/:org/sync` les resynchronise.
-3. Créer un projet : `POST /v1/orgs/:org/projects {"name": "web"}`.
+1. Se connecter (voir Connexion) : le premier admin GitHub ajoute ainsi l'organisation.
+2. Créer un projet : `POST /v1/orgs/:org/projects {"name": "web"}`.
 
 Toutes les routes suivantes demandent `Authorization: Bearer <jeton de session>`.
 
@@ -83,4 +94,4 @@ Sans `SL_DISCORD_ALLOWED`, rien ne démarre. Invitez le bot avec le scope `appli
 
 ## Brancher l'application au Hub
 
-Dans l'application : **Réglages > Environnements > Team Hub**. Renseignez l'adresse du Hub, l'organisation GitHub, un jeton GitHub (échangé une seule fois contre une session du Hub, jamais conservé), vos checkouts locaux (`projet=/chemin`) et, si vous l'acceptez, les projets que des collègues peuvent prendre en main. L'enregistrement s'applique tout de suite : relais, synchronisation des skills et demandes suivent, sans redémarrage. Le jeton de session est gardé dans le magasin de secrets du serveur. Tant que le Hub n'est pas connecté, le panneau latéral affiche « Connect your team Hub », qui mène à ce réglage. Les variables `SL_HUB_*` restent possibles pour un serveur sans interface.
+Dans l'application : **Réglages > Environnements > Team Hub**. Renseignez l'adresse du Hub, l'organisation GitHub (la connexion utilise le compte GitHub de la machine, voir Connexion), vos checkouts locaux (`projet=/chemin`) et, si vous l'acceptez, les projets que des collègues peuvent prendre en main. L'enregistrement s'applique tout de suite : relais, synchronisation des skills et demandes suivent, sans redémarrage. Le jeton de session est gardé dans le magasin de secrets du serveur. Tant que le Hub n'est pas connecté, le panneau latéral affiche « Connect your team Hub », qui mène à ce réglage. Les variables `SL_HUB_*` restent possibles pour un serveur sans interface.

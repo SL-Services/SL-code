@@ -77,6 +77,13 @@ export function createHub(deps: {
     return row!.id;
   }
 
+  const upsertMember = (orgId: number, userId: number, role: "admin" | "member") =>
+    db.query(
+      `INSERT INTO org_members (org_id, user_id, role) VALUES ($1, $2, $3)
+       ON CONFLICT (org_id, user_id) DO UPDATE SET role = EXCLUDED.role`,
+      [orgId, userId, role],
+    );
+
   /** Mirrors GitHub org membership. Members who left GitHub lose access here too. */
   async function syncMembers(orgId: number, ghToken: string, org: string) {
     const members = await github.orgMembers(ghToken, org);
@@ -84,11 +91,7 @@ export function createHub(deps: {
     for (const m of members) {
       const userId = await upsertUser(m);
       keep.push(userId);
-      await db.query(
-        `INSERT INTO org_members (org_id, user_id, role) VALUES ($1, $2, $3)
-         ON CONFLICT (org_id, user_id) DO UPDATE SET role = EXCLUDED.role`,
-        [orgId, userId, m.role],
-      );
+      await upsertMember(orgId, userId, m.role);
     }
     await db.query(
       `DELETE FROM org_members WHERE org_id = $1 AND NOT (user_id = ANY($2::bigint[]))`,
@@ -97,12 +100,27 @@ export function createHub(deps: {
     return members.length;
   }
 
+  /** GitHub decides who may enter: the caller's own status in `org`, checked live at each sign-in. */
   async function login(req: Request) {
-    const { token } = (await req.json().catch(() => ({}))) as { token?: string };
-    if (!token) return fail(400, "token required");
-    const gh = await github.user(token);
+    const body = (await req.json().catch(() => ({}))) as { token?: string; org?: string };
+    if (!body.token) return fail(400, "token required");
+    const gh = await github.user(body.token);
     if (gh === null) return fail(401, "invalid GitHub token");
     const userId = await upsertUser(gh);
+    if (body.org) {
+      const org = body.org.toLowerCase();
+      const role = await github.membership(body.token, org);
+      if (role === null) return fail(403, `not an active member of ${org} on GitHub`);
+      const orgId =
+        (await one<{ id: number }>("SELECT id FROM orgs WHERE github_login = $1", [org]))?.id ??
+        (role === "admin"
+          ? (await one<{ id: number }>("INSERT INTO orgs (github_login) VALUES ($1) RETURNING id", [
+              org,
+            ]))!.id
+          : null);
+      if (orgId === null) return fail(403, `a GitHub admin of ${org} must sign in first`);
+      await upsertMember(orgId, userId, role);
+    }
     const session = NodeCrypto.randomBytes(32).toString("base64url");
     const expires = new Date(now().getTime() + SESSION_DAYS * 86_400_000);
     await db.query("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)", [

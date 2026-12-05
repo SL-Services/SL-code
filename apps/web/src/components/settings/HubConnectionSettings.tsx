@@ -12,12 +12,10 @@ import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
-import { Checkbox } from "../ui/checkbox";
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
 import { ITEM_ROW_CLASSNAME } from "./itemRows";
-import { SecretInput } from "./SecretInput";
 import { SettingsSection } from "./settingsLayout";
 
 /** `name=/path` lines to the map the Hub setup keeps, and back. */
@@ -42,7 +40,7 @@ const checkoutsText = (repos: Readonly<Record<string, string>>) =>
 
 /**
  * Connects this machine to the team's Hub, which turns on delegation, control, shared skills and
- * the Vault's team features. Saving applies at once: no restart, no environment variables.
+ * the Vault's team features. Signing in uses this machine's GitHub account; saving applies at once.
  */
 export function HubConnectionSettings({
   environmentId,
@@ -62,8 +60,6 @@ export function HubConnectionSettings({
   const [project, setProject] = useState<string | null>(null);
   const [checkouts, setCheckouts] = useState<string | null>(null);
   const [control, setControl] = useState<string | null>(null);
-  const [githubToken, setGithubToken] = useState("");
-  const [linkOrganization, setLinkOrganization] = useState(false);
   const [busy, setBusy] = useState(false);
   if (status.data == null) return null;
   const current = status.data;
@@ -73,20 +69,13 @@ export function HubConnectionSettings({
   const projectText = project ?? current.project;
   const checkoutsValue = checkouts ?? checkoutsText(current.repos);
   const controlText = control ?? current.controlProjects.join(", ");
-  const needsSignIn = githubToken.trim() === "" && !current.tokenSet;
-  const ready =
-    urlText.trim() !== "" &&
-    orgText.trim() !== "" &&
-    !needsSignIn &&
-    (!linkOrganization || githubToken.trim() !== "");
+  const ready = urlText.trim() !== "" && orgText.trim() !== "";
 
   const run = async (action: () => Promise<{ readonly _tag: string }>, failure: string) => {
     setBusy(true);
     const result = (await action()) as Awaited<ReturnType<typeof save>>;
     setBusy(false);
     if (result._tag === "Success") {
-      setGithubToken("");
-      setLinkOrganization(false);
       setUrl(null);
       setOrg(null);
       setProject(null);
@@ -106,13 +95,11 @@ export function HubConnectionSettings({
           typeof error.detail === "string"
             ? error.detail
             : reason === "invalid_config"
-              ? gt(
-                  "Check the address, the organization and the project names, and sign in with a GitHub token.",
-                )
+              ? gt("Check the address, the organization and the project names.")
               : reason === "hub_unreachable"
                 ? gt("The Hub could not be reached.")
                 : reason === "login_failed"
-                  ? gt("The Hub refused this GitHub token.")
+                  ? gt("The Hub refused this GitHub account.")
                   : String(error),
       });
     }
@@ -131,10 +118,16 @@ export function HubConnectionSettings({
             {current.configured ? gt("Connected") : gt("Not set up")}
           </Badge>
         </div>
-        {current.configured ? null : (
+        {current.configured ? (
+          current.login === "" ? null : (
+            <p className="text-xs text-muted-foreground">
+              {gt("Signed in to GitHub as {login}.", { login: current.login })}
+            </p>
+          )
+        ) : (
           <p className="text-xs text-muted-foreground">
             {gt(
-              "To reach the team Hub, join the team's Tailscale network (VPN), then enter the Hub address your team gave you, your GitHub organization and a GitHub token (scope read:org, for example from gh auth token) and press Save and connect.",
+              "Enter the Hub address your team gave you (on Tailscale, join the network first) and your GitHub organization, then sign in with the GitHub account already on this machine (gh auth login or GH_TOKEN).",
             )}
           </p>
         )}
@@ -159,44 +152,31 @@ export function HubConnectionSettings({
           placeholder={gt("GitHub organization")}
           aria-label={gt("GitHub organization")}
         />
-        <SecretInput
-          size="sm"
-          value={githubToken}
-          configured={current.tokenSet}
-          onChange={(event) => setGithubToken(event.target.value)}
-          placeholder={gt("GitHub token, used once to sign in and never stored")}
-          aria-label={gt("GitHub token")}
-        />
-        <label className="flex items-center gap-2 text-xs">
-          <Checkbox
-            checked={linkOrganization}
-            onCheckedChange={(checked) => setLinkOrganization(checked === true)}
-          />
-          {gt(
-            "Also link this organization to the Hub (first time only, GitHub organization admins)",
-          )}
-        </label>
-        <Input
-          size="sm"
-          value={projectText}
-          onChange={(event) => setProject(event.target.value)}
-          placeholder={gt("Project whose skills you also get (optional)")}
-          aria-label={gt("Project for skills")}
-        />
-        <Textarea
-          value={checkoutsValue}
-          onChange={(event) => setCheckouts(event.target.value)}
-          placeholder={gt("Your checkouts, one per line: project=/path/to/checkout")}
-          aria-label={gt("Local checkouts")}
-          rows={3}
-        />
-        <Input
-          size="sm"
-          value={controlText}
-          onChange={(event) => setControl(event.target.value)}
-          placeholder={gt("Projects teammates may take over here (optional)")}
-          aria-label={gt("Projects open to control")}
-        />
+        {current.configured ? (
+          <>
+            <Input
+              size="sm"
+              value={projectText}
+              onChange={(event) => setProject(event.target.value)}
+              placeholder={gt("Project whose skills you also get (optional)")}
+              aria-label={gt("Project for skills")}
+            />
+            <Textarea
+              value={checkoutsValue}
+              onChange={(event) => setCheckouts(event.target.value)}
+              placeholder={gt("Your checkouts, one per line: project=/path/to/checkout")}
+              aria-label={gt("Local checkouts")}
+              rows={3}
+            />
+            <Input
+              size="sm"
+              value={controlText}
+              onChange={(event) => setControl(event.target.value)}
+              placeholder={gt("Projects teammates may take over here (optional)")}
+              aria-label={gt("Projects open to control")}
+            />
+          </>
+        ) : null}
         <div className="flex justify-end gap-2">
           {current.source === "app" ? (
             <Button
@@ -230,15 +210,13 @@ export function HubConnectionSettings({
                         .split(",")
                         .map((name) => name.trim())
                         .filter(Boolean),
-                      ...(githubToken.trim() === "" ? {} : { githubToken: githubToken.trim() }),
-                      ...(linkOrganization ? { linkOrganization: true } : {}),
                     },
                   }),
                 gt("Could not connect to the Hub"),
               )
             }
           >
-            {gt("Save and connect")}
+            {current.configured ? gt("Save") : gt("Sign in with GitHub")}
           </Button>
         </div>
       </div>
