@@ -143,6 +143,8 @@ export const HubStatus = Schema.Struct({
   org: Schema.String,
   project: Schema.String,
   tokenSet: Schema.Boolean,
+  /** The GitHub account the Hub session belongs to; empty when unknown. */
+  login: Schema.String,
   /** Hub project name to the local checkout agents work in. */
   repos: Schema.Record(Schema.String, Schema.String),
   /** Projects a teammate may take over here, on top of the Hub's own policy. */
@@ -156,12 +158,8 @@ export const HubConfigInput = Schema.Struct({
   project: Schema.String,
   repos: Schema.Record(Schema.String, Schema.String),
   controlProjects: Schema.Array(Schema.String),
-  /** A Hub session token, or leave out to keep the saved one. */
+  /** A Hub session token. Left out, the server signs in with this machine's GitHub account. */
   token: Schema.optional(Schema.String),
-  /** A GitHub token, exchanged once with the Hub for a session token and never stored. */
-  githubToken: Schema.optional(Schema.String),
-  /** Also link the organization to the Hub: the first admin does this once, with `githubToken`. */
-  linkOrganization: Schema.optional(Schema.Boolean),
 });
 export type HubConfigInput = typeof HubConfigInput.Type;
 

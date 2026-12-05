@@ -95,6 +95,26 @@ describe("hub", () => {
     expect((await call("GET", "/v1/orgs/acme/members", { token: bob })).status).toBe(403);
   });
 
+  it("signs in with the GitHub account and its status in the org", async () => {
+    const signIn = (token: string, org: string) =>
+      call("POST", "/v1/auth/github", { body: { token, org } });
+
+    // A member cannot be first: a GitHub admin of the org adds it by signing in.
+    expect((await signIn("bob-token", "acme")).status).toBe(403);
+    const ada = await signIn("ada-token", "acme");
+    expect(ada.status).toBe(200);
+    expect(ada.body.login).toBe("ada");
+    expect((await signIn("ada-token", "other")).status).toBe(403);
+
+    // Members join on their own, without an admin resync.
+    const bob = (await signIn("bob-token", "acme")).body.token;
+    const list = await call("GET", "/v1/orgs/acme/members", { token: bob });
+    expect(list.body.members.map((m: any) => [m.login, m.role])).toEqual([
+      ["ada", "admin"],
+      ["bob", "member"],
+    ]);
+  });
+
   it("only an org admin can link a new org", async () => {
     const bob = await sessionFor("bob-token");
     const res = await call("POST", "/v1/orgs", {

@@ -3,7 +3,9 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { HttpClient, HttpClientResponse } from "effect/http";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
+import { ProcessRunner } from "../processRunner.ts";
 import { HubOffers, layer } from "./HubOffers.ts";
 
 const offer = { taskId: "t-1", from: "ada", project: "web", prompt: "fix the build" };
@@ -43,9 +45,33 @@ function setup(status: number, configured = true, responseBody: unknown = {}) {
     delete process.env.SL_HUB_URL;
     delete process.env.SL_HUB_TOKEN;
   }
+  delete process.env.GH_TOKEN;
+  delete process.env.GITHUB_TOKEN;
+  // What `gh auth token` prints on this machine; null when gh has no login.
+  const machine = { gh: null as string | null, calls: 0 };
+  const gh = ProcessRunner.of({
+    run: () =>
+      Effect.sync(() => {
+        machine.calls++;
+        return {
+          stdout: machine.gh === null ? "" : `${machine.gh}\n`,
+          stderr: "",
+          code: ChildProcessSpawner.ExitCode(machine.gh === null ? 1 : 0),
+          timedOut: false,
+          stdoutTruncated: false,
+          stderrTruncated: false,
+          stdoutInvalidUtf8: false,
+          stderrInvalidUtf8: false,
+        };
+      }),
+  });
   return {
     requests,
-    layer: layer.pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, client))),
+    machine,
+    layer: layer.pipe(
+      Layer.provide(Layer.succeed(HttpClient.HttpClient, client)),
+      Layer.provide(Layer.succeed(ProcessRunner, gh)),
+    ),
   };
 }
 
@@ -284,43 +310,43 @@ describe("HubOffers", () => {
     }).pipe(Effect.provide(testLayer));
   });
 
-  it.effect("sets the Hub up from the app and the requests follow it at once", () => {
-    const { requests, layer: testLayer } = setup(200, false, {
+  it.effect("signs in with this machine's GitHub account and the requests follow at once", () => {
+    const {
+      requests,
+      machine,
+      layer: testLayer,
+    } = setup(200, false, {
       token: "session-1",
+      login: "ada",
       members: [{ login: "ada", name: null, role: "member", online: true }],
     });
+    const input = { org: "acme", project: "", repos: {}, controlProjects: [] };
     return Effect.gen(function* () {
       const offers = yield* HubOffers;
       expect((yield* offers.hubStatus).configured).toBe(false);
       expect((yield* offers.members).configured).toBe(false);
 
-      const bad = yield* offers
-        .setHub({ url: "not a url", org: "acme", project: "", repos: {}, controlProjects: [] })
-        .pipe(Effect.flip);
+      const bad = yield* offers.setHub({ ...input, url: "not a url" }).pipe(Effect.flip);
       expect(bad.reason).toBe("invalid_config");
-      const noToken = yield* offers
-        .setHub({
-          url: "http://hub.test/",
-          org: "acme",
-          project: "",
-          repos: {},
-          controlProjects: [],
-        })
+      // No GitHub on this machine and no saved session: nothing to sign in with.
+      const signedOut = yield* offers
+        .setHub({ ...input, url: "http://hub.test/" })
         .pipe(Effect.flip);
-      expect(noToken.reason).toBe("invalid_config");
+      expect(signedOut.reason).toBe("login_failed");
+      expect(requests).toHaveLength(0);
 
+      machine.gh = "gho_machine";
       yield* offers.setHub({
         url: "http://hub.test/",
         org: "Acme",
         project: "web",
         repos: { web: "/work/web" },
         controlProjects: ["web"],
-        githubToken: "ghp_secret",
       });
-      // The GitHub token went to the Hub once and was not kept.
+      // The machine's GitHub token went to the Hub once, with the org it vouches for.
       expect(requests[0]).toMatchObject({
         url: "http://hub.test/v1/auth/github",
-        body: { token: "ghp_secret" },
+        body: { token: "gho_machine", org: "acme" },
       });
       const status = yield* offers.hubStatus;
       expect(status).toMatchObject({
@@ -328,11 +354,12 @@ describe("HubOffers", () => {
         source: "app",
         url: "http://hub.test",
         org: "acme",
+        login: "ada",
         repos: { web: "/work/web" },
         controlProjects: ["web"],
       });
       expect(JSON.stringify(status)).not.toContain("session-1");
-      expect(JSON.stringify(status)).not.toContain("ghp_secret");
+      expect(JSON.stringify(status)).not.toContain("gho_machine");
 
       // Requests use the new setup without a restart.
       expect((yield* offers.members).configured).toBe(true);
@@ -341,56 +368,46 @@ describe("HubOffers", () => {
         auth: "Bearer session-1",
       });
 
-      // Saving again without a token keeps the saved one for the same Hub only.
-      yield* offers.setHub({
-        url: "http://hub.test",
-        org: "acme",
-        project: "",
-        repos: {},
-        controlProjects: [],
-      });
+      // Without GitHub on the machine, saving keeps the saved session for the same Hub only.
+      machine.gh = null;
+      yield* offers.setHub({ ...input, url: "http://hub.test" });
       expect((yield* offers.hubConfig)?.token).toBe("session-1");
-      const moved = yield* offers
-        .setHub({
-          url: "http://other.test",
-          org: "acme",
-          project: "",
-          repos: {},
-          controlProjects: [],
-        })
-        .pipe(Effect.flip);
-      expect(moved.reason).toBe("invalid_config");
+      const moved = yield* offers.setHub({ ...input, url: "http://other.test" }).pipe(Effect.flip);
+      expect(moved.reason).toBe("login_failed");
 
       yield* offers.clearHub;
       expect((yield* offers.members).configured).toBe(false);
     }).pipe(Effect.provide(testLayer));
   });
 
-  it.effect("links the organization to the Hub when asked, and says why the Hub refuses", () => {
-    const { requests, layer: testLayer } = setup(200, false, { token: "session-1" });
+  it.effect("prefers GH_TOKEN over gh, and says why the Hub refuses", () => {
+    const {
+      requests,
+      machine,
+      layer: testLayer,
+    } = setup(403, false, {
+      error: "not an active member of acme on GitHub",
+    });
+    process.env.GH_TOKEN = "ghp_env";
+    machine.gh = "gho_machine";
     return Effect.gen(function* () {
       const offers = yield* HubOffers;
-      const input = {
-        url: "http://hub.test",
-        org: "acme",
-        project: "",
-        repos: {},
-        controlProjects: [],
-        githubToken: "ghp_secret",
-      };
-      // Linking needs the GitHub token that proves the account administers the organization.
-      const without = yield* offers
-        .setHub({ ...input, githubToken: undefined, linkOrganization: true })
+      const refused = yield* offers
+        .setHub({
+          url: "http://hub.test",
+          org: "acme",
+          project: "",
+          repos: {},
+          controlProjects: [],
+        })
         .pipe(Effect.flip);
-      expect(without.reason).toBe("invalid_config");
-
-      yield* offers.setHub({ ...input, linkOrganization: true });
-      expect(requests[1]).toMatchObject({
-        url: "http://hub.test/v1/orgs",
-        auth: "Bearer session-1",
-        body: { githubLogin: "acme", githubToken: "ghp_secret" },
+      expect(machine.calls).toBe(0);
+      expect(requests[0]?.body).toEqual({ token: "ghp_env", org: "acme" });
+      expect(refused).toMatchObject({
+        reason: "login_failed",
+        detail: "not an active member of acme on GitHub",
       });
-      expect((yield* offers.hubStatus).configured).toBe(true);
+      expect((yield* offers.hubStatus).configured).toBe(false);
     }).pipe(Effect.provide(testLayer));
   });
 });

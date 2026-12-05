@@ -28,6 +28,7 @@ import * as Schema from "effect/Schema";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import { ProcessRunner } from "../processRunner.ts";
 
 /** How this machine reaches the Hub, as the relay, skill sync and requests run it. */
 export interface HubConfig {
@@ -37,12 +38,14 @@ export interface HubConfig {
   readonly project: string;
   readonly repos: Readonly<Record<string, string>>;
   readonly controlProjects: ReadonlyArray<string>;
+  readonly login?: string | undefined;
 }
 const HUB_SECRET = "hub-config";
 const HubStored = Schema.fromJsonString(
   Schema.Struct({
     url: Schema.String,
     token: Schema.String,
+    login: Schema.optional(Schema.String),
     org: Schema.String,
     project: Schema.String,
     repos: Schema.Record(Schema.String, Schema.String),
@@ -142,6 +145,8 @@ export const layer = Layer.effect(
       SL_HUB_PROJECT: envSkillProject,
       SL_HUB_REPOS: envRepos,
       SL_HUB_CONTROL_PROJECTS: envControl,
+      GH_TOKEN: envGhToken,
+      GITHUB_TOKEN: envGithubToken,
     } = process.env;
     // These follow the saved setup, so a change in the app reaches every request at once.
     let hubUrl: string | undefined = envHubUrl;
@@ -150,6 +155,7 @@ export const layer = Layer.effect(
     let skillProject: string | undefined = envSkillProject;
     let configured = Boolean(hubUrl && token);
     const http = yield* HttpClient.HttpClient;
+    const runner = yield* ProcessRunner;
     const offers = yield* Ref.make(new Map<string, HubOffer>());
     const sent = yield* Ref.make(new Map<string, HubSentTask>());
     const running = yield* Ref.make(new Map<string, HubRunningTask>());
@@ -241,6 +247,21 @@ export const layer = Layer.effect(
       };
     };
     const currentHub = Effect.map(savedHub, (saved) => saved ?? environmentHub());
+    // The GitHub sign-in T3 Code already uses on this machine: GH_TOKEN, GITHUB_TOKEN, else gh.
+    const machineGithubToken = Effect.gen(function* () {
+      const fromEnv = (envGhToken || envGithubToken)?.trim();
+      if (fromEnv) return fromEnv;
+      const gh = yield* runner
+        .run({
+          command: "gh",
+          args: ["auth", "token", "--hostname", "github.com"],
+          timeout: "10 seconds",
+          // Never let gh print the token into a debug log, nor wait on a prompt.
+          env: { GH_DEBUG: "", GH_PROMPT_DISABLED: "1" },
+        })
+        .pipe(Effect.option);
+      return Option.isSome(gh) && gh.value.code === 0 ? gh.value.stdout.trim() : "";
+    });
     const applyHub = (config: HubConfig | undefined) => {
       hubUrl = config?.url;
       token = config?.token;
@@ -425,6 +446,7 @@ export const layer = Layer.effect(
           org: config?.org ?? "",
           project: config?.project ?? "",
           tokenSet: config !== undefined,
+          login: config?.login ?? "",
           repos: config?.repos ?? {},
           controlProjects: config?.controlProjects ?? [],
         };
@@ -450,50 +472,39 @@ export const layer = Layer.effect(
           return yield* new HubOfferError({ reason: "invalid_config" });
         }
         let sessionToken = input.token?.trim() ?? "";
-        const githubToken = input.githubToken?.trim() ?? "";
+        let login = existing?.url === url ? existing.login : undefined;
+        const githubToken = sessionToken === "" ? yield* machineGithubToken : "";
         if (githubToken !== "") {
-          // The GitHub token proves who this is once; only the Hub's own session token is kept.
-          const login = yield* http
+          // The Hub checks this account's status in the org live; the GitHub token is not kept.
+          const response = yield* http
             .execute(
               HttpClientRequest.post(`${url}/v1/auth/github`).pipe(
-                HttpClientRequest.bodyJsonUnsafe({ token: githubToken }),
+                HttpClientRequest.bodyJsonUnsafe({ token: githubToken, org: orgName }),
               ),
             )
             .pipe(Effect.mapError(() => new HubOfferError({ reason: "hub_unreachable" })));
-          const body: any = yield* login.json.pipe(Effect.orElseSucceed(() => ({})));
-          if (login.status < 200 || login.status >= 300 || typeof body?.token !== "string") {
+          const body: any = yield* response.json.pipe(Effect.orElseSucceed(() => ({})));
+          if (response.status < 200 || response.status >= 300 || typeof body?.token !== "string") {
             return yield* new HubOfferError({
               reason: "login_failed",
               ...(typeof body?.error === "string" ? { detail: body.error } : {}),
             });
           }
           sessionToken = body.token;
-        }
-        if (input.linkOrganization === true) {
-          if (githubToken === "") return yield* new HubOfferError({ reason: "invalid_config" });
-          // The Hub checks live that this GitHub account administers the organization.
-          const link = yield* http
-            .execute(
-              HttpClientRequest.post(`${url}/v1/orgs`).pipe(
-                HttpClientRequest.bearerToken(sessionToken),
-                HttpClientRequest.bodyJsonUnsafe({ githubLogin: orgName, githubToken }),
-              ),
-            )
-            .pipe(Effect.mapError(() => new HubOfferError({ reason: "hub_unreachable" })));
-          if (link.status < 200 || link.status >= 300) {
-            const body: any = yield* link.json.pipe(Effect.orElseSucceed(() => ({})));
-            return yield* new HubOfferError({
-              reason: "hub_refused",
-              ...(typeof body?.error === "string" ? { detail: body.error } : {}),
-            });
-          }
+          login = typeof body.login === "string" ? body.login : undefined;
         }
         // A saved token belongs to the Hub it was issued by, so it never follows a new address.
         if (sessionToken === "" && existing?.url === url) sessionToken = existing.token;
-        if (sessionToken === "") return yield* new HubOfferError({ reason: "invalid_config" });
+        if (sessionToken === "") {
+          return yield* new HubOfferError({
+            reason: "login_failed",
+            detail: "No GitHub sign-in on this machine: run gh auth login, or set GH_TOKEN.",
+          });
+        }
         const config: HubConfig = {
           url,
           token: sessionToken,
+          ...(login === undefined ? {} : { login }),
           org: orgName,
           project,
           repos,
