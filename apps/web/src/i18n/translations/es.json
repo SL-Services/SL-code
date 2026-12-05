@@ -8868,7 +8868,7 @@
   "d09c24c8d2f1c4d3": "Team Hub",
   "19a9057fe3cf54cf": "Connect to your team's Hub to delegate tasks, take over teammates' agents, share skills and answer requests.",
   "f55a6fbb3192eed9": "Not set up",
-  "d2b3e303f3fe879b": "To reach the team Hub, join the team's Tailscale network (VPN), then enter your GitHub organization and a GitHub token (scope read:org, for example from gh auth token) and press Save and connect.",
+  "3ae0aba8c6171be7": "To reach the team Hub, join the team's Tailscale network (VPN), then enter the Hub address your team gave you, your GitHub organization and a GitHub token (scope read:org, for example from gh auth token) and press Save and connect.",
   "e7d397c7502c05e4": "Hub address, for example https://hub.example.com",
   "169a7d3d5366d94f": "Hub address",
   "3df77c3f7a75aa6d": "GitHub organization",

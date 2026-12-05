@@ -20,9 +20,6 @@ import { ITEM_ROW_CLASSNAME } from "./itemRows";
 import { SecretInput } from "./SecretInput";
 import { SettingsSection } from "./settingsLayout";
 
-/** The team's Hub on the tailnet: prefilled until a Hub is saved. */
-const DEFAULT_HUB_URL = "http://REDACTED:8787";
-
 /** `name=/path` lines to the map the Hub setup keeps, and back. */
 function parseCheckouts(text: string): Record<string, string> {
   return Object.fromEntries(
@@ -71,7 +68,7 @@ export function HubConnectionSettings({
   if (status.data == null) return null;
   const current = status.data;
 
-  const urlText = url ?? (current.url === "" ? DEFAULT_HUB_URL : current.url);
+  const urlText = url ?? current.url;
   const orgText = org ?? current.org;
   const projectText = project ?? current.project;
   const checkoutsValue = checkouts ?? checkoutsText(current.repos);
@@ -137,7 +134,7 @@ export function HubConnectionSettings({
         {current.configured ? null : (
           <p className="text-xs text-muted-foreground">
             {gt(
-              "To reach the team Hub, join the team's Tailscale network (VPN), then enter your GitHub organization and a GitHub token (scope read:org, for example from gh auth token) and press Save and connect.",
+              "To reach the team Hub, join the team's Tailscale network (VPN), then enter the Hub address your team gave you, your GitHub organization and a GitHub token (scope read:org, for example from gh auth token) and press Save and connect.",
             )}
           </p>
         )}

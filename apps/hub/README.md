@@ -13,7 +13,7 @@ Les migrations (`migrations/*.sql`) s'appliquent au démarrage.
 
 ### Sur le tailnet de l'équipe
 
-`sh apps/hub/start-tailnet.sh` (à la racine du dépôt) lance Postgres dans Docker puis le Hub sur le port 8787. Les membres connectés au VPN Tailscale l'atteignent à `http://REDACTED:8787`, adresse préremplie dans l'application. Le Hub écoute sur toutes les interfaces : n'ouvrez pas ce port hors du tailnet.
+`sh apps/hub/start-tailnet.sh` (à la racine du dépôt) lance Postgres dans Docker puis le Hub sur le port 8787. Les membres connectés au VPN Tailscale l'atteignent à `http://<machine>:8787`, où `<machine>` est le nom MagicDNS de l'hôte (`tailscale status`). Le dépôt est public : partagez cette adresse en dehors, chacun la saisit une fois dans l'application. Le Hub écoute sur toutes les interfaces : n'ouvrez pas ce port hors du tailnet.
 
 ## Démarrage rapide
 
