@@ -29,6 +29,7 @@ import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import { ProcessRunner } from "../processRunner.ts";
+import * as TeamMarketplace from "./TeamMarketplace.ts";
 
 /** How this machine reaches the Hub, as the relay, skill sync and requests run it. */
 export interface HubConfig {
@@ -156,6 +157,7 @@ export const layer = Layer.effect(
     let configured = Boolean(hubUrl && token);
     const http = yield* HttpClient.HttpClient;
     const runner = yield* ProcessRunner;
+    const marketplace = yield* TeamMarketplace.TeamMarketplace;
     const offers = yield* Ref.make(new Map<string, HubOffer>());
     const sent = yield* Ref.make(new Map<string, HubSentTask>());
     const running = yield* Ref.make(new Map<string, HubRunningTask>());
@@ -520,6 +522,7 @@ export const layer = Layer.effect(
             ),
         });
         applyHub(config);
+        yield* marketplace.apply(orgName);
       }),
       clearHub: Effect.gen(function* () {
         yield* Option.match(secretStore, {
@@ -530,6 +533,7 @@ export const layer = Layer.effect(
               .pipe(Effect.mapError(() => new HubOfferError({ reason: "invalid_config" }))),
         });
         applyHub(environmentHub());
+        yield* marketplace.apply(undefined);
       }),
       discordConfig: Effect.map(savedDiscord, (saved) => saved ?? environmentDiscord()),
       discordStatus: Effect.gen(function* () {
@@ -662,4 +666,6 @@ export const layer = Layer.effect(
 );
 
 /** The same service with the secret store behind it, so the Discord setup survives a restart. */
-export const layerWithStore = layer.pipe(Layer.provide(ServerSecretStore.layer));
+export const layerWithStore = layer.pipe(
+  Layer.provide(Layer.mergeAll(ServerSecretStore.layer, TeamMarketplace.layer)),
+);

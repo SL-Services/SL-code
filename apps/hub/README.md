@@ -59,7 +59,9 @@ Le serveur T3 Code local se connecte au Hub si ces variables sont définies :
 | `SL_HUB_PROJECT` | projet dont les skills sont aussi synchronisés (optionnel)                      |
 | `SL_HUB_REPOS`   | JSON `{"projet": "/chemin/du/checkout"}` pour exécuter les tâches et les revues |
 
-Les skills arrivent dans `~/.claude/skills/hub--<nom>/`. Les tâches déléguées s'exécutent dans un worktree `agent-task/<id>` créé à côté du dépôt.
+Les skills du Hub arrivent dans `~/.claude/skills/hub--<nom>/`.
+
+Se connecter au Hub depuis l'application déclare aussi à Claude Code (`~/.claude/settings.json`) la marketplace de l'organisation, le dépôt `github.com/<org>/sl-plugins`, et active son plugin `sl` : skills, agents et MCP communs, mis à jour automatiquement. Se déconnecter les retire ; `claude plugin disable sl@sl-plugins` coupe le plugin sans quitter le Hub. Les tâches déléguées s'exécutent dans un worktree `agent-task/<id>` créé à côté du dépôt.
 
 ## Limites connues
 

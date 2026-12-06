@@ -7,6 +7,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { ProcessRunner } from "../processRunner.ts";
 import { HubOffers, layer } from "./HubOffers.ts";
+import { TeamMarketplace } from "./TeamMarketplace.ts";
 
 const offer = { taskId: "t-1", from: "ada", project: "web", prompt: "fix the build" };
 
@@ -49,6 +50,8 @@ function setup(status: number, configured = true, responseBody: unknown = {}) {
   delete process.env.GITHUB_TOKEN;
   // What `gh auth token` prints on this machine; null when gh has no login.
   const machine = { gh: null as string | null, calls: 0 };
+  // Orgs written to Claude Code's settings, undefined once the machine leaves the Hub.
+  const marketplaceOrgs: Array<string | undefined> = [];
   const gh = ProcessRunner.of({
     run: () =>
       Effect.sync(() => {
@@ -68,9 +71,15 @@ function setup(status: number, configured = true, responseBody: unknown = {}) {
   return {
     requests,
     machine,
+    marketplaceOrgs,
     layer: layer.pipe(
       Layer.provide(Layer.succeed(HttpClient.HttpClient, client)),
       Layer.provide(Layer.succeed(ProcessRunner, gh)),
+      Layer.provide(
+        Layer.succeed(TeamMarketplace, {
+          apply: (org) => Effect.sync(() => void marketplaceOrgs.push(org)),
+        }),
+      ),
     ),
   };
 }
@@ -314,6 +323,7 @@ describe("HubOffers", () => {
     const {
       requests,
       machine,
+      marketplaceOrgs,
       layer: testLayer,
     } = setup(200, false, {
       token: "session-1",
@@ -334,6 +344,7 @@ describe("HubOffers", () => {
         .pipe(Effect.flip);
       expect(signedOut.reason).toBe("login_failed");
       expect(requests).toHaveLength(0);
+      expect(marketplaceOrgs).toEqual([]);
 
       machine.gh = "gho_machine";
       yield* offers.setHub({
@@ -360,6 +371,8 @@ describe("HubOffers", () => {
       });
       expect(JSON.stringify(status)).not.toContain("session-1");
       expect(JSON.stringify(status)).not.toContain("gho_machine");
+      // Joining the org brings its plugin marketplace to Claude Code.
+      expect(marketplaceOrgs).toEqual(["acme"]);
 
       // Requests use the new setup without a restart.
       expect((yield* offers.members).configured).toBe(true);
@@ -377,6 +390,7 @@ describe("HubOffers", () => {
 
       yield* offers.clearHub;
       expect((yield* offers.members).configured).toBe(false);
+      expect(marketplaceOrgs.at(-1)).toBeUndefined();
     }).pipe(Effect.provide(testLayer));
   });
 
