@@ -1,15 +1,12 @@
 import {
   HubOfferError,
   HubMember,
-  HubSkill,
   type DiscordConfigInput,
   type HubConfigInput,
   type HubStatus,
   type DiscordStatus,
   type HubPolicyInput,
   type HubRunningTask,
-  type HubSkillPublishInput,
-  type HubSkillsResult,
   HubHistoryResult,
   HubPoliciesResult,
   type HubOffer,
@@ -29,13 +26,13 @@ import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import { ProcessRunner } from "../processRunner.ts";
+import * as TeamMarketplace from "./TeamMarketplace.ts";
 
-/** How this machine reaches the Hub, as the relay, skill sync and requests run it. */
+/** How this machine reaches the Hub, as the relay and requests run it. */
 export interface HubConfig {
   readonly url: string;
   readonly token: string;
   readonly org: string;
-  readonly project: string;
   readonly repos: Readonly<Record<string, string>>;
   readonly controlProjects: ReadonlyArray<string>;
   readonly login?: string | undefined;
@@ -47,7 +44,6 @@ const HubStored = Schema.fromJsonString(
     token: Schema.String,
     login: Schema.optional(Schema.String),
     org: Schema.String,
-    project: Schema.String,
     repos: Schema.Record(Schema.String, Schema.String),
     controlProjects: Schema.Array(Schema.String),
   }),
@@ -92,10 +88,6 @@ export class HubOffers extends Context.Service<
     readonly replaceAll: (offers: ReadonlyArray<HubOffer>) => Effect.Effect<void>;
     readonly remove: (taskId: string) => Effect.Effect<void>;
     readonly members: Effect.Effect<HubMembersResult, HubOfferError>;
-    readonly skills: Effect.Effect<HubSkillsResult, HubOfferError>;
-    readonly publishSkill: (
-      input: HubSkillPublishInput,
-    ) => Effect.Effect<{ name: string; version: number }, HubOfferError>;
     /** The relay reports each teammate task it starts and ends here, so the owner can see and stop it. */
     readonly markRunning: (task: {
       readonly taskId: string;
@@ -115,7 +107,7 @@ export class HubOffers extends Context.Service<
     readonly setDiscord: (input: DiscordConfigInput) => Effect.Effect<void, HubOfferError>;
     readonly clearDiscord: Effect.Effect<void, HubOfferError>;
     readonly setDiscordConnection: (state: DiscordStatus["connection"]) => Effect.Effect<void>;
-    /** The setup the relay, skill sync and requests run: saved in the app, else the environment. */
+    /** The setup the relay and requests run: saved in the app, else the environment. */
     readonly hubConfig: Effect.Effect<HubConfig | undefined>;
     readonly hubStatus: Effect.Effect<HubStatus>;
     readonly setHub: (input: HubConfigInput) => Effect.Effect<void, HubOfferError>;
@@ -142,7 +134,6 @@ export const layer = Layer.effect(
       SL_HUB_URL: envHubUrl,
       SL_HUB_TOKEN: envHubToken,
       SL_HUB_ORG: envHubOrg,
-      SL_HUB_PROJECT: envSkillProject,
       SL_HUB_REPOS: envRepos,
       SL_HUB_CONTROL_PROJECTS: envControl,
       GH_TOKEN: envGhToken,
@@ -152,10 +143,10 @@ export const layer = Layer.effect(
     let hubUrl: string | undefined = envHubUrl;
     let token: string | undefined = envHubToken;
     let org: string | undefined = envHubOrg;
-    let skillProject: string | undefined = envSkillProject;
     let configured = Boolean(hubUrl && token);
     const http = yield* HttpClient.HttpClient;
     const runner = yield* ProcessRunner;
+    const marketplace = yield* TeamMarketplace.TeamMarketplace;
     const offers = yield* Ref.make(new Map<string, HubOffer>());
     const sent = yield* Ref.make(new Map<string, HubSentTask>());
     const running = yield* Ref.make(new Map<string, HubRunningTask>());
@@ -238,7 +229,6 @@ export const layer = Layer.effect(
         url: envHubUrl,
         token: envHubToken,
         org: envHubOrg ?? "",
-        project: envSkillProject ?? "",
         repos,
         controlProjects: (envControl ?? "")
           .split(",")
@@ -266,7 +256,6 @@ export const layer = Layer.effect(
       hubUrl = config?.url;
       token = config?.token;
       org = config?.org || undefined;
-      skillProject = config?.project || undefined;
       configured = Boolean(hubUrl && token);
       base = hubUrl?.replace(/\/$/, "") ?? "";
     };
@@ -391,45 +380,6 @@ export const layer = Layer.effect(
         )(response).pipe(Effect.mapError(() => new HubOfferError({ reason: "hub_refused" })));
         return { configured: true, members: body.members };
       }),
-      // The same set the local sync mirrors: org skills plus SL_HUB_PROJECT's.
-      skills: Effect.gen(function* () {
-        if (!configured || !org) return { configured: false, skills: [] };
-        const query = skillProject ? `?project=${encodeURIComponent(skillProject)}` : "";
-        const response = yield* http
-          .execute(
-            HttpClientRequest.get(`${orgPath()}/skills${query}`).pipe(
-              HttpClientRequest.bearerToken(token!),
-            ),
-          )
-          .pipe(Effect.mapError(() => new HubOfferError({ reason: "hub_unreachable" })));
-        if (response.status < 200 || response.status >= 300) {
-          return yield* new HubOfferError({ reason: "hub_refused" });
-        }
-        const body = yield* HttpClientResponse.schemaBodyJson(
-          Schema.Struct({ skills: Schema.Array(HubSkill) }),
-        )(response).pipe(Effect.mapError(() => new HubOfferError({ reason: "hub_refused" })));
-        return { configured: true, skills: body.skills };
-      }),
-      publishSkill: Effect.fnUntraced(function* ({ name, content, project }) {
-        yield* ready();
-        const scope = project ? `/projects/${encodeURIComponent(project)}` : "";
-        const response = yield* http
-          .execute(
-            HttpClientRequest.put(`${orgPath()}${scope}/skills/${encodeURIComponent(name)}`).pipe(
-              HttpClientRequest.bearerToken(token!),
-              HttpClientRequest.bodyText(content),
-            ),
-          )
-          .pipe(Effect.mapError(() => new HubOfferError({ reason: "hub_unreachable" })));
-        const body: any = yield* response.json.pipe(Effect.orElseSucceed(() => ({})));
-        if (response.status < 200 || response.status >= 300) {
-          return yield* new HubOfferError({
-            reason: "hub_refused",
-            ...(typeof body?.error === "string" ? { detail: body.error } : {}),
-          });
-        }
-        return { name: String(body.name), version: Number(body.version) };
-      }),
       hubConfig: currentHub,
       hubStatus: Effect.gen(function* () {
         const saved = yield* savedHub;
@@ -444,7 +394,6 @@ export const layer = Layer.effect(
                 : ("none" as const),
           url: config?.url ?? "",
           org: config?.org ?? "",
-          project: config?.project ?? "",
           tokenSet: config !== undefined,
           login: config?.login ?? "",
           repos: config?.repos ?? {},
@@ -455,7 +404,6 @@ export const layer = Layer.effect(
         const existing = yield* currentHub;
         const url = input.url.trim().replace(/\/$/, "");
         const orgName = input.org.trim().toLowerCase();
-        const project = input.project.trim();
         const repos = Object.fromEntries(
           Object.entries(input.repos)
             .map(([name, dir]) => [name.trim(), dir.trim()] as const)
@@ -465,7 +413,6 @@ export const layer = Layer.effect(
         if (
           !/^https?:\/\/\S+$/.test(url) ||
           !PROJECT_NAME.test(orgName) ||
-          (project !== "" && !PROJECT_NAME.test(project)) ||
           !Object.entries(repos).every(([name, dir]) => PROJECT_NAME.test(name) && dir !== "") ||
           !controlProjects.every((name) => PROJECT_NAME.test(name))
         ) {
@@ -506,7 +453,6 @@ export const layer = Layer.effect(
           token: sessionToken,
           ...(login === undefined ? {} : { login }),
           org: orgName,
-          project,
           repos,
           controlProjects,
         };
@@ -520,6 +466,7 @@ export const layer = Layer.effect(
             ),
         });
         applyHub(config);
+        yield* marketplace.apply(orgName);
       }),
       clearHub: Effect.gen(function* () {
         yield* Option.match(secretStore, {
@@ -530,6 +477,7 @@ export const layer = Layer.effect(
               .pipe(Effect.mapError(() => new HubOfferError({ reason: "invalid_config" }))),
         });
         applyHub(environmentHub());
+        yield* marketplace.apply(undefined);
       }),
       discordConfig: Effect.map(savedDiscord, (saved) => saved ?? environmentDiscord()),
       discordStatus: Effect.gen(function* () {
@@ -662,4 +610,6 @@ export const layer = Layer.effect(
 );
 
 /** The same service with the secret store behind it, so the Discord setup survives a restart. */
-export const layerWithStore = layer.pipe(Layer.provide(ServerSecretStore.layer));
+export const layerWithStore = layer.pipe(
+  Layer.provide(Layer.mergeAll(ServerSecretStore.layer, TeamMarketplace.layer)),
+);

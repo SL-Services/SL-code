@@ -20,7 +20,7 @@ Projet non officiel : il n'est ni affilié ni approuvé par T3 Tools, Inc. (voir
 
 - **Abonnement Claude Code.** Le fournisseur pilote votre `claude` déjà connecté, sans clé d'API : les variables `ANTHROPIC_API_KEY` et `ANTHROPIC_AUTH_TOKEN` sont neutralisées pour le processus.
 - **Double contexte.** Un contexte **partagé** versionné dans le dépôt (`.t3/context/shared`) et un contexte **personnel** propre à chacun (`~/.t3/context/<projet>`), assemblés et injectés dans chaque session. Le contexte personnel n'est jamais transmis aux tâches déléguées par un collègue.
-- **Hub d'équipe.** Connexion avec l'organisation GitHub, membres et rôles, projets, politiques et skills (`SKILL.md`) synchronisés vers `~/.claude/skills/`. Voir [apps/hub](./apps/hub/README.md).
+- **Hub d'équipe.** Connexion avec l'organisation GitHub, membres et rôles, projets, politiques, et plugins communs (skills, agents, MCP) tirés du dépôt git `<org>/sl-plugins`. Voir [apps/hub](./apps/hub/README.md).
 - **Q&A et délégation.** Un membre interroge l'agent d'un collègue ou lui délègue une tâche via le relais WebSocket du Hub. Le panneau latéral (« Déléguer à un collègue ») envoie la tâche ou la question et suit son état, sa sortie en direct, sa réponse et sa branche. Le destinataire accepte ou refuse (Réglages > Environnements, carte « Demandes d'équipe », et notification), ou laisse la politique de l'organisation répondre. La tâche s'exécute dans un worktree git isolé `agent-task/<id>`.
 - **Routage par expertise.** Chaque nœud rapporte les dossiers sur lesquels son utilisateur a commité ; le Hub propose le bon interlocuteur pour un chemin donné.
 - **Revue de PR/MR automatique.** Un webhook GitHub ou GitLab déclenche la revue par l'agent d'un membre, qui publie son avis sur la PR.
@@ -43,13 +43,12 @@ SL Code a besoin d'un agent installé et connecté, par exemple [Claude Code](ht
 
 Lancez le Hub ([apps/hub](./apps/hub/README.md)), puis démarrez le serveur local avec :
 
-| Variable         | Rôle                                                           |
-| ---------------- | -------------------------------------------------------------- |
-| `SL_HUB_URL`     | URL du Hub                                                     |
-| `SL_HUB_TOKEN`   | jeton de session du membre                                     |
-| `SL_HUB_ORG`     | organisation (skills, rapport d'expertise)                     |
-| `SL_HUB_PROJECT` | projet dont les skills sont aussi synchronisés (optionnel)     |
-| `SL_HUB_REPOS`   | JSON `{"projet": "/chemin/du/checkout"}` pour tâches et revues |
+| Variable       | Rôle                                                           |
+| -------------- | -------------------------------------------------------------- |
+| `SL_HUB_URL`   | URL du Hub                                                     |
+| `SL_HUB_TOKEN` | jeton de session du membre                                     |
+| `SL_HUB_ORG`   | organisation (tâches, rapport d'expertise)                     |
+| `SL_HUB_REPOS` | JSON `{"projet": "/chemin/du/checkout"}` pour tâches et revues |
 
 ## Publier une version
 

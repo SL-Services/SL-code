@@ -19,11 +19,6 @@ export function createHubOfferEnvironmentAtoms<R, E>(
     tag: WS_METHODS.hubTasksList,
     staleTimeMs: 2_000,
   });
-  const skills = createEnvironmentRpcQueryAtomFamily(runtime, {
-    label: "environment-data:hub-skills:list",
-    tag: WS_METHODS.hubSkillsList,
-    staleTimeMs: 15_000,
-  });
   const policies = createEnvironmentRpcQueryAtomFamily(runtime, {
     label: "environment-data:hub-policy:list",
     tag: WS_METHODS.hubPolicyList,
@@ -59,7 +54,6 @@ export function createHubOfferEnvironmentAtoms<R, E>(
       registry.refresh(list(input));
       registry.refresh(members(input));
       registry.refresh(policies(input));
-      registry.refresh(skills(input));
     });
   return {
     list,
@@ -86,7 +80,6 @@ export function createHubOfferEnvironmentAtoms<R, E>(
       tag: WS_METHODS.discordClear,
       onSuccess: refreshDiscord,
     }),
-    skills,
     policies,
     history: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:hub-tasks:history",
@@ -107,12 +100,6 @@ export function createHubOfferEnvironmentAtoms<R, E>(
           registry.refresh(list({ environmentId, input: {} }));
           registry.refresh(sent({ environmentId, input: {} }));
         }),
-    }),
-    publishSkill: createEnvironmentRpcCommand(runtime, {
-      label: "environment-data:hub-skills:publish",
-      tag: WS_METHODS.hubSkillsPublish,
-      onSuccess: ({ environmentId }: { readonly environmentId: EnvironmentId }, registry) =>
-        Effect.sync(() => registry.refresh(skills({ environmentId, input: {} }))),
     }),
     members,
     create: createEnvironmentRpcCommand(runtime, {
