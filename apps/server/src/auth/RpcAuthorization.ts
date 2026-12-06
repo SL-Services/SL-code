@@ -102,7 +102,6 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.hubOffersList]: AuthAccessReadScope,
   [WS_METHODS.hubMembersList]: AuthAccessReadScope,
   [WS_METHODS.hubTasksList]: AuthAccessReadScope,
-  [WS_METHODS.hubSkillsList]: AuthAccessReadScope,
   [WS_METHODS.vaultList]: AuthAccessReadScope,
   [WS_METHODS.discordGet]: AuthAccessReadScope,
   [WS_METHODS.hubConfigGet]: AuthAccessReadScope,

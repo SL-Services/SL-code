@@ -101,8 +101,6 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.hubOffersRespond]: AuthAccessWriteScope,
   // Sending a task makes a colleague's agent work on their machine, under their approval policy.
   [WS_METHODS.hubTasksCreate]: AuthAccessWriteScope,
-  // A published skill is installed into every teammate's agent on their next sync.
-  [WS_METHODS.hubSkillsPublish]: AuthAccessWriteScope,
   // These set who may work in this machine's projects, and stop work running there.
   [WS_METHODS.hubPolicySet]: AuthAccessWriteScope,
   [WS_METHODS.hubTasksCancel]: AuthAccessWriteScope,

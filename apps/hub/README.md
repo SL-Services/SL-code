@@ -1,6 +1,6 @@
 # SL Code Hub
 
-Serveur central des équipes : connexion GitHub, organisations, projets, skills partagés, relais entre les agents locaux (Q&A, délégation) et revue automatique des PR/MR.
+Serveur central des équipes : connexion GitHub, organisations, projets, relais entre les agents locaux (Q&A, délégation) et revue automatique des PR/MR.
 
 ## Lancer
 
@@ -38,34 +38,29 @@ Toutes les routes suivantes demandent `Authorization: Bearer <jeton de session>`
 
 ## Ce que fait le Hub
 
-| Besoin              | Routes                                                                                                                                                                                                                                               |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Skills (`SKILL.md`) | `PUT /v1/orgs/:org/skills/:nom` (admin), `PUT /v1/orgs/:org/projects/:p/skills/:nom`, `GET /v1/orgs/:org/skills?project=`                                                                                                                            |
-| Politiques          | `PUT /v1/orgs/:org/policy {peer?, qa, delegation: deny\|ask\|auto, control: deny\|ask\|auto, controlProjects, hideGlobs?}`                                                                                                                           |
-| Q&A et délégation   | `POST /v1/orgs/:org/tasks {to, kind: qa\|delegate\|control, prompt, project, session?}`, `POST /v1/tasks/:id/respond {accept}`, `POST /v1/tasks/:id/cancel`, `GET /v1/tasks/:id`, `GET /v1/orgs/:org/tasks` (historique), `GET /v1/orgs/:org/policy` |
-| Relais temps réel   | WebSocket `/v1/ws`, première trame `{"auth": "<jeton>"}`                                                                                                                                                                                             |
-| Revue de PR/MR      | `PUT /v1/orgs/:org/projects/:p/review {provider: github\|gitlab, reviewer?, autoApprove?}` renvoie l'URL et le secret du webhook à enregistrer sur le forge                                                                                          |
-| Expertise           | `PUT /v1/orgs/:org/projects/:p/expertise` (rapporté par chaque nœud), `GET /v1/orgs/:org/projects/:p/experts?path=`                                                                                                                                  |
+| Besoin            | Routes                                                                                                                                                                                                                                               |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Politiques        | `PUT /v1/orgs/:org/policy {peer?, qa, delegation: deny\|ask\|auto, control: deny\|ask\|auto, controlProjects, hideGlobs?}`                                                                                                                           |
+| Q&A et délégation | `POST /v1/orgs/:org/tasks {to, kind: qa\|delegate\|control, prompt, project, session?}`, `POST /v1/tasks/:id/respond {accept}`, `POST /v1/tasks/:id/cancel`, `GET /v1/tasks/:id`, `GET /v1/orgs/:org/tasks` (historique), `GET /v1/orgs/:org/policy` |
+| Relais temps réel | WebSocket `/v1/ws`, première trame `{"auth": "<jeton>"}`                                                                                                                                                                                             |
+| Revue de PR/MR    | `PUT /v1/orgs/:org/projects/:p/review {provider: github\|gitlab, reviewer?, autoApprove?}` renvoie l'URL et le secret du webhook à enregistrer sur le forge                                                                                          |
+| Expertise         | `PUT /v1/orgs/:org/projects/:p/expertise` (rapporté par chaque nœud), `GET /v1/orgs/:org/projects/:p/experts?path=`                                                                                                                                  |
 
 ## Côté machine d'un membre
 
 Le serveur T3 Code local se connecte au Hub si ces variables sont définies :
 
-| Variable         | Rôle                                                                            |
-| ---------------- | ------------------------------------------------------------------------------- |
-| `SL_HUB_URL`     | URL du Hub                                                                      |
-| `SL_HUB_TOKEN`   | jeton de session du membre                                                      |
-| `SL_HUB_ORG`     | organisation (skills, rapport d'expertise)                                      |
-| `SL_HUB_PROJECT` | projet dont les skills sont aussi synchronisés (optionnel)                      |
-| `SL_HUB_REPOS`   | JSON `{"projet": "/chemin/du/checkout"}` pour exécuter les tâches et les revues |
-
-Les skills du Hub arrivent dans `~/.claude/skills/hub--<nom>/`.
+| Variable       | Rôle                                                                            |
+| -------------- | ------------------------------------------------------------------------------- |
+| `SL_HUB_URL`   | URL du Hub                                                                      |
+| `SL_HUB_TOKEN` | jeton de session du membre                                                      |
+| `SL_HUB_ORG`   | organisation (tâches, rapport d'expertise)                                      |
+| `SL_HUB_REPOS` | JSON `{"projet": "/chemin/du/checkout"}` pour exécuter les tâches et les revues |
 
 Se connecter au Hub depuis l'application déclare aussi à Claude Code (`~/.claude/settings.json`) la marketplace de l'organisation, le dépôt `github.com/<org>/sl-plugins`, et active son plugin `sl` : skills, agents et MCP communs, mis à jour automatiquement. Se déconnecter les retire ; `claude plugin disable sl@sl-plugins` coupe le plugin sans quitter le Hub. Les tâches déléguées s'exécutent dans un worktree `agent-task/<id>` créé à côté du dépôt.
 
 ## Limites connues
 
-- Les skills se listent et se publient depuis le panneau latéral, bouton « Skills d'équipe » (nécessite `SL_HUB_ORG` ; les skills d'organisation demandent d'être admin). Les collègues les reçoivent à la prochaine synchronisation, toutes les 5 minutes.
 - L'envoi et le suivi des tâches se font dans le panneau latéral, entrée « Déléguer à un collègue » (nécessite `SL_HUB_ORG`). Les tâches envoyées ne sont suivies que jusqu'au redémarrage du serveur local.
 - Les offres de délégation s'acceptent dans l'application web (Réglages > Environnements, carte « Demandes d'équipe », et notification) ou via `POST /v1/tasks/:id/respond`. Pas encore sur mobile.
 - Le secret des webhooks est stocké en clair (la vérification de signature en a besoin).
@@ -96,4 +91,4 @@ Sans `SL_DISCORD_ALLOWED`, rien ne démarre. Invitez le bot avec le scope `appli
 
 ## Brancher l'application au Hub
 
-Dans l'application : **Réglages > Environnements > Team Hub**. Renseignez l'adresse du Hub, l'organisation GitHub (la connexion utilise le compte GitHub de la machine, voir Connexion), vos checkouts locaux (`projet=/chemin`) et, si vous l'acceptez, les projets que des collègues peuvent prendre en main. L'enregistrement s'applique tout de suite : relais, synchronisation des skills et demandes suivent, sans redémarrage. Le jeton de session est gardé dans le magasin de secrets du serveur. Tant que le Hub n'est pas connecté, le panneau latéral affiche « Connect your team Hub », qui mène à ce réglage. Les variables `SL_HUB_*` restent possibles pour un serveur sans interface.
+Dans l'application : **Réglages > Environnements > Team Hub**. Renseignez l'adresse du Hub, l'organisation GitHub (la connexion utilise le compte GitHub de la machine, voir Connexion), vos checkouts locaux (`projet=/chemin`) et, si vous l'acceptez, les projets que des collègues peuvent prendre en main. L'enregistrement s'applique tout de suite : relais, marketplace de plugins et demandes suivent, sans redémarrage. Le jeton de session est gardé dans le magasin de secrets du serveur. Tant que le Hub n'est pas connecté, le panneau latéral affiche « Connect your team Hub », qui mène à ce réglage. Les variables `SL_HUB_*` restent possibles pour un serveur sans interface.

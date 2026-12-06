@@ -11,15 +11,6 @@ import { TeamMarketplace } from "./TeamMarketplace.ts";
 
 const offer = { taskId: "t-1", from: "ada", project: "web", prompt: "fix the build" };
 
-// Skills are sent as plain SKILL.md text, everything else as JSON.
-const parseBody = (text: string) => {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return text;
-  }
-};
-
 function setup(status: number, configured = true, responseBody: unknown = {}) {
   const requests: Array<{ url: string; auth: string | undefined; body: unknown }> = [];
   const client = HttpClient.make((request) =>
@@ -29,7 +20,7 @@ function setup(status: number, configured = true, responseBody: unknown = {}) {
         auth: request.headers.authorization,
         body:
           request.body._tag === "Uint8Array"
-            ? parseBody(new TextDecoder().decode(request.body.body))
+            ? JSON.parse(new TextDecoder().decode(request.body.body))
             : null,
       });
       return HttpClientResponse.fromWeb(
@@ -201,41 +192,6 @@ describe("HubOffers", () => {
     }).pipe(Effect.provide(testLayer));
   });
 
-  it.effect("lists shared skills and publishes one as plain text", () => {
-    const { requests, layer: testLayer } = setup(200, true, {
-      name: "review",
-      version: 2,
-      skills: [{ name: "review", content: "---\nname: review\n---", project: null }],
-    });
-    return Effect.gen(function* () {
-      const offers = yield* HubOffers;
-      expect((yield* offers.skills).skills.map((skill) => skill.name)).toEqual(["review"]);
-      expect(requests[0]?.url).toBe("http://hub.test/v1/orgs/acme/skills");
-
-      const published = yield* offers.publishSkill({
-        name: "review",
-        content: "---\nname: review\n---",
-        project: "web",
-      });
-      expect(published).toEqual({ name: "review", version: 2 });
-      expect(requests[1]).toMatchObject({
-        url: "http://hub.test/v1/orgs/acme/projects/web/skills/review",
-        body: "---\nname: review\n---",
-      });
-    }).pipe(Effect.provide(testLayer));
-  });
-
-  it.effect("explains why a skill was refused", () => {
-    const refused = setup(403, true, { error: "only org admins can publish org-level skills" });
-    return Effect.gen(function* () {
-      const offers = yield* HubOffers;
-      const failure = yield* offers
-        .publishSkill({ name: "review", content: "x" })
-        .pipe(Effect.flip);
-      expect(failure.detail).toBe("only org admins can publish org-level skills");
-    }).pipe(Effect.provide(refused.layer));
-  });
-
   it.effect("shows what teammates' agents run here and stops it through the Hub", () => {
     const { requests, layer: testLayer } = setup(200);
     return Effect.gen(function* () {
@@ -330,7 +286,7 @@ describe("HubOffers", () => {
       login: "ada",
       members: [{ login: "ada", name: null, role: "member", online: true }],
     });
-    const input = { org: "acme", project: "", repos: {}, controlProjects: [] };
+    const input = { org: "acme", repos: {}, controlProjects: [] };
     return Effect.gen(function* () {
       const offers = yield* HubOffers;
       expect((yield* offers.hubStatus).configured).toBe(false);
@@ -350,7 +306,6 @@ describe("HubOffers", () => {
       yield* offers.setHub({
         url: "http://hub.test/",
         org: "Acme",
-        project: "web",
         repos: { web: "/work/web" },
         controlProjects: ["web"],
       });
@@ -410,7 +365,6 @@ describe("HubOffers", () => {
         .setHub({
           url: "http://hub.test",
           org: "acme",
-          project: "",
           repos: {},
           controlProjects: [],
         })

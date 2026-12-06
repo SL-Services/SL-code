@@ -19,7 +19,6 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Textarea } from "../ui/textarea";
-import { HubSkillsButton } from "./SidebarHubSkills";
 import { toastManager } from "../ui/toast";
 
 const REFRESH_MS = 3_000;
@@ -79,7 +78,6 @@ function HubTasksEntry({ environmentId }: { readonly environmentId: EnvironmentI
         <span className="flex-1 truncate text-start">{gt("Delegate to a teammate")}</span>
         <ChevronRightIcon className={cn("size-3.5 transition-transform", open && "rotate-90")} />
       </Button>
-      <HubSkillsButton environmentId={environmentId} />
       {open ? (
         <HubTasksPanel
           environmentId={environmentId}
