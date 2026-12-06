@@ -20,6 +20,7 @@ import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import { ProcessRunner } from "../processRunner.ts";
+import * as TeamMarketplace from "./TeamMarketplace.ts";
 
 /** How this machine reaches the Hub, as the relay, skill sync and requests run it. */
 export interface HubConfig {
@@ -84,6 +85,7 @@ export const layer = Layer.effect(
     let configured = Boolean(hubUrl && token);
     const http = yield* HttpClient.HttpClient;
     const runner = yield* ProcessRunner;
+    const marketplace = yield* TeamMarketplace.TeamMarketplace;
     // Without a secret store (tests, embedded use) the setup lives in memory only.
     const secretStore = yield* Effect.serviceOption(ServerSecretStore.ServerSecretStore);
     let base = hubUrl?.replace(/\/$/, "") ?? "";
@@ -329,6 +331,7 @@ export const layer = Layer.effect(
             ),
         });
         applyHub(config);
+        yield* marketplace.apply(orgName);
       }),
       clearHub: Effect.gen(function* () {
         yield* Option.match(secretStore, {
@@ -339,10 +342,13 @@ export const layer = Layer.effect(
               .pipe(Effect.mapError(() => new HubOfferError({ reason: "invalid_config" }))),
         });
         applyHub(environmentHub());
+        yield* marketplace.apply(undefined);
       }),
     });
   }),
 );
 
 /** The same service with the secret store behind it, so the Hub setup survives a restart. */
-export const layerWithStore = layer.pipe(Layer.provide(ServerSecretStore.layer));
+export const layerWithStore = layer.pipe(
+  Layer.provide(Layer.mergeAll(ServerSecretStore.layer, TeamMarketplace.layer)),
+);
