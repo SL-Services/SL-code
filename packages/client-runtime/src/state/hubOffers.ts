@@ -8,11 +8,6 @@ import { createEnvironmentRpcCommand, createEnvironmentRpcQueryAtomFamily } from
 export function createHubOfferEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
 ) {
-  const skills = createEnvironmentRpcQueryAtomFamily(runtime, {
-    label: "environment-data:hub-skills:list",
-    tag: WS_METHODS.hubSkillsList,
-    staleTimeMs: 15_000,
-  });
   const policies = createEnvironmentRpcQueryAtomFamily(runtime, {
     label: "environment-data:hub-policy:list",
     tag: WS_METHODS.hubPolicyList,
@@ -38,7 +33,6 @@ export function createHubOfferEnvironmentAtoms<R, E>(
       registry.refresh(hub(input));
       registry.refresh(members(input));
       registry.refresh(policies(input));
-      registry.refresh(skills(input));
     });
   return {
     hub,
@@ -52,19 +46,12 @@ export function createHubOfferEnvironmentAtoms<R, E>(
       tag: WS_METHODS.hubConfigClear,
       onSuccess: refreshHub,
     }),
-    skills,
     policies,
     setPolicy: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:hub-policy:set",
       tag: WS_METHODS.hubPolicySet,
       onSuccess: ({ environmentId }: { readonly environmentId: EnvironmentId }, registry) =>
         Effect.sync(() => registry.refresh(policies({ environmentId, input: {} }))),
-    }),
-    publishSkill: createEnvironmentRpcCommand(runtime, {
-      label: "environment-data:hub-skills:publish",
-      tag: WS_METHODS.hubSkillsPublish,
-      onSuccess: ({ environmentId }: { readonly environmentId: EnvironmentId }, registry) =>
-        Effect.sync(() => registry.refresh(skills({ environmentId, input: {} }))),
     }),
     members,
     /** Links this environment to a teammate's through the Hub. One at a time per teammate. */

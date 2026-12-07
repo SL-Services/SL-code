@@ -79,8 +79,6 @@ const RPC_AGGREGATES = {
   [WS_METHODS.vaultList]: "vault",
   [WS_METHODS.vaultReveal]: "vault",
   [WS_METHODS.vaultDelete]: "vault",
-  [WS_METHODS.hubSkillsList]: "hubOffers",
-  [WS_METHODS.hubSkillsPublish]: "hubOffers",
   [WS_METHODS.peerLinksList]: "peerLinks",
   [WS_METHODS.peerLinksNames]: "peerLinks",
   [WS_METHODS.peerLinksLink]: "peerLinks",

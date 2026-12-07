@@ -100,7 +100,6 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.serverGetSettings]: AuthOrchestrationReadScope,
   [WS_METHODS.toolsList]: AuthOrchestrationReadScope,
   [WS_METHODS.hubMembersList]: AuthAccessReadScope,
-  [WS_METHODS.hubSkillsList]: AuthAccessReadScope,
   [WS_METHODS.vaultList]: AuthAccessReadScope,
   [WS_METHODS.hubConfigGet]: AuthAccessReadScope,
   [WS_METHODS.hubPolicyList]: AuthAccessReadScope,

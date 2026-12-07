@@ -15,7 +15,6 @@ const hubConfig = {
   url: "http://hub.test/",
   token: "session-1",
   org: "acme",
-  project: "",
   repos: {},
 };
 

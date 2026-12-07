@@ -1,12 +1,9 @@
 import {
   HubOfferError,
   HubMember,
-  HubSkill,
   type HubConfigInput,
   type HubStatus,
   type HubPolicyInput,
-  type HubSkillPublishInput,
-  type HubSkillsResult,
   HubPoliciesResult,
   type HubMembersResult,
 } from "@t3tools/contracts";
@@ -22,12 +19,11 @@ import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import { ProcessRunner } from "../processRunner.ts";
 import * as TeamMarketplace from "./TeamMarketplace.ts";
 
-/** How this machine reaches the Hub, as the relay, skill sync and requests run it. */
+/** How this machine reaches the Hub, as the relay and requests run it. */
 export interface HubConfig {
   readonly url: string;
   readonly token: string;
   readonly org: string;
-  readonly project: string;
   readonly repos: Readonly<Record<string, string>>;
   readonly login?: string | undefined;
 }
@@ -38,7 +34,6 @@ const HubStored = Schema.fromJsonString(
     token: Schema.String,
     login: Schema.optional(Schema.String),
     org: Schema.String,
-    project: Schema.String,
     repos: Schema.Record(Schema.String, Schema.String),
   }),
 );
@@ -46,18 +41,14 @@ const decodeHub = Schema.decodeOption(HubStored);
 const encodeHub = Schema.encodeEffect(HubStored);
 const PROJECT_NAME = /^[a-z0-9-]+$/;
 
-/** The Hub as this machine sees it: its setup, the org's members, skills and linking rules. */
+/** The Hub as this machine sees it: its setup, the org's members and linking rules. */
 export class HubOffers extends Context.Service<
   HubOffers,
   {
     readonly members: Effect.Effect<HubMembersResult, HubOfferError>;
-    readonly skills: Effect.Effect<HubSkillsResult, HubOfferError>;
-    readonly publishSkill: (
-      input: HubSkillPublishInput,
-    ) => Effect.Effect<{ name: string; version: number }, HubOfferError>;
     readonly policies: Effect.Effect<HubPoliciesResult, HubOfferError>;
     readonly setPolicy: (input: HubPolicyInput) => Effect.Effect<void, HubOfferError>;
-    /** The setup the relay, skill sync and requests run: saved in the app, else the environment. */
+    /** The setup reviews and links run: saved in the app, else the environment. */
     readonly hubConfig: Effect.Effect<HubConfig | undefined>;
     readonly hubStatus: Effect.Effect<HubStatus>;
     readonly setHub: (input: HubConfigInput) => Effect.Effect<void, HubOfferError>;
@@ -72,7 +63,6 @@ export const layer = Layer.effect(
       SL_HUB_URL: envHubUrl,
       SL_HUB_TOKEN: envHubToken,
       SL_HUB_ORG: envHubOrg,
-      SL_HUB_PROJECT: envSkillProject,
       SL_HUB_REPOS: envRepos,
       GH_TOKEN: envGhToken,
       GITHUB_TOKEN: envGithubToken,
@@ -81,7 +71,6 @@ export const layer = Layer.effect(
     let hubUrl: string | undefined = envHubUrl;
     let token: string | undefined = envHubToken;
     let org: string | undefined = envHubOrg;
-    let skillProject: string | undefined = envSkillProject;
     let configured = Boolean(hubUrl && token);
     const http = yield* HttpClient.HttpClient;
     const runner = yield* ProcessRunner;
@@ -123,7 +112,6 @@ export const layer = Layer.effect(
         url: envHubUrl,
         token: envHubToken,
         org: envHubOrg ?? "",
-        project: envSkillProject ?? "",
         repos,
       };
     };
@@ -147,7 +135,6 @@ export const layer = Layer.effect(
       hubUrl = config?.url;
       token = config?.token;
       org = config?.org || undefined;
-      skillProject = config?.project || undefined;
       configured = Boolean(hubUrl && token);
       base = hubUrl?.replace(/\/$/, "") ?? "";
     };
@@ -206,45 +193,6 @@ export const layer = Layer.effect(
         )(response).pipe(Effect.mapError(() => new HubOfferError({ reason: "hub_refused" })));
         return { configured: true, members: body.members };
       }),
-      // The same set the local sync mirrors: org skills plus SL_HUB_PROJECT's.
-      skills: Effect.gen(function* () {
-        if (!configured || !org) return { configured: false, skills: [] };
-        const query = skillProject ? `?project=${encodeURIComponent(skillProject)}` : "";
-        const response = yield* http
-          .execute(
-            HttpClientRequest.get(`${orgPath()}/skills${query}`).pipe(
-              HttpClientRequest.bearerToken(token!),
-            ),
-          )
-          .pipe(Effect.mapError(() => new HubOfferError({ reason: "hub_unreachable" })));
-        if (response.status < 200 || response.status >= 300) {
-          return yield* new HubOfferError({ reason: "hub_refused" });
-        }
-        const body = yield* HttpClientResponse.schemaBodyJson(
-          Schema.Struct({ skills: Schema.Array(HubSkill) }),
-        )(response).pipe(Effect.mapError(() => new HubOfferError({ reason: "hub_refused" })));
-        return { configured: true, skills: body.skills };
-      }),
-      publishSkill: Effect.fnUntraced(function* ({ name, content, project }) {
-        yield* ready();
-        const scope = project ? `/projects/${encodeURIComponent(project)}` : "";
-        const response = yield* http
-          .execute(
-            HttpClientRequest.put(`${orgPath()}${scope}/skills/${encodeURIComponent(name)}`).pipe(
-              HttpClientRequest.bearerToken(token!),
-              HttpClientRequest.bodyText(content),
-            ),
-          )
-          .pipe(Effect.mapError(() => new HubOfferError({ reason: "hub_unreachable" })));
-        const body: any = yield* response.json.pipe(Effect.orElseSucceed(() => ({})));
-        if (response.status < 200 || response.status >= 300) {
-          return yield* new HubOfferError({
-            reason: "hub_refused",
-            ...(typeof body?.error === "string" ? { detail: body.error } : {}),
-          });
-        }
-        return { name: String(body.name), version: Number(body.version) };
-      }),
       hubConfig: currentHub,
       hubStatus: Effect.gen(function* () {
         const saved = yield* savedHub;
@@ -259,7 +207,6 @@ export const layer = Layer.effect(
                 : ("none" as const),
           url: config?.url ?? "",
           org: config?.org ?? "",
-          project: config?.project ?? "",
           tokenSet: config !== undefined,
           login: config?.login ?? "",
           repos: config?.repos ?? {},
@@ -269,7 +216,6 @@ export const layer = Layer.effect(
         const existing = yield* currentHub;
         const url = input.url.trim().replace(/\/$/, "");
         const orgName = input.org.trim().toLowerCase();
-        const project = input.project.trim();
         const repos = Object.fromEntries(
           Object.entries(input.repos)
             .map(([name, dir]) => [name.trim(), dir.trim()] as const)
@@ -278,7 +224,6 @@ export const layer = Layer.effect(
         if (
           !/^https?:\/\/\S+$/.test(url) ||
           !PROJECT_NAME.test(orgName) ||
-          (project !== "" && !PROJECT_NAME.test(project)) ||
           !Object.entries(repos).every(([name, dir]) => PROJECT_NAME.test(name) && dir !== "")
         ) {
           return yield* new HubOfferError({ reason: "invalid_config" });
@@ -318,7 +263,6 @@ export const layer = Layer.effect(
           token: sessionToken,
           ...(login === undefined ? {} : { login }),
           org: orgName,
-          project,
           repos,
         };
         yield* Option.match(secretStore, {

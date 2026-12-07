@@ -97,19 +97,14 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [ORCHESTRATION_V2_WS_METHODS.forceStopThread]: AuthOrchestrationOperateScope,
   // A guest link hands thread access to someone outside, like a pairing link.
   [WS_METHODS.guestShareCreate]: AuthAccessWriteScope,
-  // Accepting a delegated task lets a colleague's request run an agent here.
-  // Sending a task makes a colleague's agent work on their machine, under their approval policy.
-  // A published skill is installed into every teammate's agent on their next sync.
-  [WS_METHODS.hubSkillsPublish]: AuthAccessWriteScope,
-  // These set who may work in this machine's projects, and stop work running there.
+  // The policy sets who may send tasks here; linking and launching start work on a teammate's machine.
   [WS_METHODS.hubPolicySet]: AuthAccessWriteScope,
   [WS_METHODS.hubMembersLink]: AuthAccessWriteScope,
   [WS_METHODS.hubMembersLaunch]: AuthAccessWriteScope,
-  // Revealing hands out a secret an agent set aside for its owner, so it takes the same scope as pairing.
-  // The bot token lets whoever holds it speak as the bot, and the allowed users command the agent.
-  // The Hub setup decides whose requests reach this machine's agents and which checkouts they use.
+  // The Hub setup decides which teammates can reach this machine.
   [WS_METHODS.hubConfigSet]: AuthAccessWriteScope,
   [WS_METHODS.hubConfigClear]: AuthAccessWriteScope,
+  // Revealing hands out a secret an agent set aside for its owner, so it takes the same scope as pairing.
   [WS_METHODS.vaultReveal]: AuthAccessWriteScope,
   [WS_METHODS.vaultDelete]: AuthAccessWriteScope,
   [WS_METHODS.peerLinksLink]: AuthAccessWriteScope,
