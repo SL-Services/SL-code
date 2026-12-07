@@ -4,7 +4,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { shortcutLabelForCommand } from "../keybindings";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import type { EnvironmentId } from "@t3tools/contracts";
-import { PlusIcon, ScaleIcon } from "lucide-react";
+import { PlusIcon, ScaleIcon, UsersIcon } from "lucide-react";
 import { memo } from "react";
 import { T, useGT } from "gt-react";
 
@@ -20,6 +20,7 @@ import {
   SelectValue,
 } from "./ui/select";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
+import type { Teammate } from "../state/teammates";
 
 interface BranchToolbarEnvironmentSelectorProps {
   autoEnvironmentLabel?: string | undefined;
@@ -29,12 +30,17 @@ interface BranchToolbarEnvironmentSelectorProps {
   availableEnvironments: readonly EnvironmentOption[];
   onEnvironmentChange?: (environmentId: EnvironmentId) => void;
   onAddToMachine?: (() => void) | undefined;
+  /** Online teammates a draft can go to instead, and the one it goes to. */
+  teammates?: ReadonlyArray<Teammate> | undefined;
+  teammate?: Teammate | null | undefined;
+  onTeammateChange?: ((login: string) => void) | undefined;
 }
 
 // Action values cannot collide with server-minted environment IDs.
 const AUTO_VALUE = "action:auto";
 const ADD_MACHINE_VALUE = "action:add-machine";
 const environmentValue = (id: EnvironmentId) => `env:${id}`;
+const teammateValue = (login: string) => `teammate:${login}`;
 
 export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvironmentSelector({
   autoEnvironmentLabel,
@@ -44,6 +50,9 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
   availableEnvironments,
   onEnvironmentChange,
   onAddToMachine,
+  teammates = [],
+  teammate = null,
+  onTeammateChange,
 }: BranchToolbarEnvironmentSelectorProps) {
   const gt = useGT();
   const composerFloatingLayerProps = useComposerMenuProps();
@@ -63,7 +72,12 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
       label: env.label,
     })),
     ...(onAddToMachine ? [{ value: ADD_MACHINE_VALUE, label: gt("Add to another machine") }] : []),
+    ...teammates.map((mate) => ({ value: teammateValue(mate.login), label: mate.name })),
+    ...(teammate !== null && !teammates.some((mate) => mate.login === teammate.login)
+      ? [{ value: teammateValue(teammate.login), label: teammate.name }]
+      : []),
   ];
+  const label = teammate?.name ?? autoEnvironmentLabel ?? activeEnvironment?.label ?? gt("Run on");
 
   // Match the xs control's height and padding: the composer strip has no min-height,
   // and its glass seam assumes that height even when this label is the only control.
@@ -88,9 +102,17 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
   return (
     <Select
       modal={false}
-      value={autoEnvironmentLabel ? AUTO_VALUE : environmentValue(environmentId)}
+      value={
+        teammate !== null
+          ? teammateValue(teammate.login)
+          : autoEnvironmentLabel
+            ? AUTO_VALUE
+            : environmentValue(environmentId)
+      }
       onValueChange={(value) => {
-        if (value === ADD_MACHINE_VALUE) {
+        if (value?.startsWith("teammate:")) {
+          onTeammateChange?.(value.slice("teammate:".length));
+        } else if (value === ADD_MACHINE_VALUE) {
           onAddToMachine?.();
         } else if (value === AUTO_VALUE) {
           onAutoEnvironment?.();
@@ -112,12 +134,14 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
         }
         label={
           <>
-            {autoEnvironmentLabel ?? activeEnvironment?.label ?? gt("Run on")}
+            {label}
             {shortcutLabel ? ` · ${shortcutLabel}` : null}
           </>
         }
       >
-        {autoEnvironmentLabel ? (
+        {teammate !== null ? (
+          <UsersIcon className="size-3 shrink-0" aria-hidden="true" />
+        ) : autoEnvironmentLabel ? (
           <ScaleIcon className="size-3 shrink-0" aria-hidden="true" />
         ) : (
           <EnvironmentMachineIcon
@@ -168,6 +192,21 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
             </SelectItem>
           ) : null}
         </SelectGroup>
+        {teammates.length > 0 ? (
+          <SelectGroup>
+            <SelectGroupLabel>
+              <T>Teammates</T>
+            </SelectGroupLabel>
+            {teammates.map((mate) => (
+              <SelectItem key={mate.login} value={teammateValue(mate.login)}>
+                <span className="inline-flex items-center gap-1.5">
+                  <UsersIcon className="size-3" aria-hidden="true" />
+                  {mate.name}
+                </span>
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        ) : null}
       </SelectPopup>
     </Select>
   );

@@ -1441,6 +1441,7 @@ const layerMakeServer = Layer.unwrap(
       layerHubSkillSync.pipe(Layer.provide(HubOffers.layerWithStore)),
       layerHubRelay.pipe(
         Layer.provide(layerTeamLinks),
+        Layer.provide(PeerMcpClient.layer),
         Layer.provide(PeerLinks.layer),
         Layer.provide(layerPullRequestService),
         Layer.provide(HubOffers.layerWithStore),

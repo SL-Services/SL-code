@@ -107,6 +107,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.hubPolicySet]: AuthAccessWriteScope,
   [WS_METHODS.hubTasksCancel]: AuthAccessWriteScope,
   [WS_METHODS.hubMembersLink]: AuthAccessWriteScope,
+  [WS_METHODS.hubMembersLaunch]: AuthAccessWriteScope,
   // Revealing hands out a secret an agent set aside for its owner, so it takes the same scope as pairing.
   // The bot token lets whoever holds it speak as the bot, and the allowed users command the agent.
   // The Hub setup decides whose requests reach this machine's agents and which checkouts they use.

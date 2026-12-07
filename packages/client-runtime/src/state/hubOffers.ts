@@ -124,6 +124,11 @@ export function createHubOfferEnvironmentAtoms<R, E>(
         key: ({ environmentId, input }) => JSON.stringify([environmentId, input.login]),
       },
     }),
+    /** Starts a task on a teammate's machine, linking to it first if needed. */
+    launchOnMember: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:hub-members:launch",
+      tag: WS_METHODS.hubMembersLaunch,
+    }),
     create: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:hub-tasks:create",
       tag: WS_METHODS.hubTasksCreate,

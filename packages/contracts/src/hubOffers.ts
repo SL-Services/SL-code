@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 
-import { IsoDateTime, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { EnvironmentId, IsoDateTime, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 
 /** A task a team member asked this machine's agent to do, waiting for its owner's answer. */
 export const HubTaskKind = Schema.Literals(["qa", "delegate", "control"]);
@@ -59,6 +59,21 @@ export type HubMembersResult = typeof HubMembersResult.Type;
 
 export const HubMemberLinkInput = Schema.Struct({ login: TrimmedNonEmptyString });
 export type HubMemberLinkInput = typeof HubMemberLinkInput.Type;
+
+/** A task for a teammate's machine: their project of that name, from `origin/<baseBranch>`. */
+export const HubMemberLaunchInput = Schema.Struct({
+  login: TrimmedNonEmptyString,
+  project: TrimmedNonEmptyString,
+  prompt: TrimmedNonEmptyString,
+  baseBranch: Schema.optional(TrimmedNonEmptyString),
+});
+export type HubMemberLaunchInput = typeof HubMemberLaunchInput.Type;
+
+export const HubMemberLaunchResult = Schema.Struct({
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+});
+export type HubMemberLaunchResult = typeof HubMemberLaunchResult.Type;
 
 export const HubTaskCreateInput = Schema.Struct({
   to: TrimmedNonEmptyString,
@@ -222,6 +237,7 @@ export class HubOfferError extends Schema.TaggedError<HubOfferError>()("HubOffer
     "invalid_config",
     "login_failed",
     "link_failed",
+    "launch_failed",
   ]),
   /** The Hub's own explanation when it refused, e.g. the recipient's policy. */
   detail: Schema.optional(Schema.String),

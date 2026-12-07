@@ -2854,6 +2854,7 @@ export const layerWsRpc = (
         [WS_METHODS.hubOffersList]: (_input) => hubOffers.list,
         [WS_METHODS.hubMembersList]: (_input) => hubOffers.members,
         [WS_METHODS.hubMembersLink]: ({ login }) => teamLinks.link(login),
+        [WS_METHODS.hubMembersLaunch]: (input) => teamLinks.launch(input),
         [WS_METHODS.hubTasksList]: (_input) => hubOffers.listSent,
         [WS_METHODS.hubTasksCreate]: (input) => hubOffers.create(input),
         [WS_METHODS.hubPolicyList]: (_input) => hubOffers.policies,
