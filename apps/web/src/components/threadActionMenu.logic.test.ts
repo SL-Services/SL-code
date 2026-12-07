@@ -84,6 +84,13 @@ describe("buildThreadActionMenuItems", () => {
     expect(items.map((item) => item.id)).not.toContain("mark-unread");
   });
 
+  it("offers split view only where the open thread's panel can show the thread", () => {
+    expect(buildThreadActionMenuItems(baseState).map((item) => item.id)).not.toContain("split");
+    const items = buildThreadActionMenuItems({ ...baseState, canOperate: false, canSplit: true });
+    expect(items[0]).toMatchObject({ id: "split" });
+    expect(items[0]?.disabled).toBeFalsy();
+  });
+
   it("disables only rename where no inline title editor exists", () => {
     const items = buildThreadActionMenuItems({ ...baseState, canRename: false });
     expect(items.filter((item) => item.disabled).map((item) => item.id)).toEqual(["rename"]);
