@@ -10,6 +10,7 @@ import {
   moveThreadContextDrag as moveThreadContextDragGhost,
 } from "./chat/threadContextDrag";
 import { discardComposerDraft } from "../lib/discardComposerDraft";
+import { canOpenThreadInPanel, openSideThread } from "../lib/sideChatPane";
 import { requestCustomSnooze } from "./CustomSnoozeDialog";
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
@@ -1637,6 +1638,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   };
 
   const readOpensPullRequestsInRightPanel = useStableCallback(() => routeThreadRef !== null);
+  // Split view is the open thread's right panel showing another thread as a tab.
+  const openInSplitView = (threadRef: ScopedThreadRef) =>
+    openSideThread({
+      threadRef,
+      panelRef: routeThreadRef,
+      intent: "panel",
+      navigate: navigateToThread,
+    });
+
   const handleThreadClick = (event: ReactMouseEvent, threadRef: ScopedThreadRef) => {
     if (isSidebarNestedLinkClick(event.target)) return;
     const isMac = isMacPlatform(navigator.platform);
@@ -1649,6 +1659,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (isModClick) {
       event.preventDefault();
       toggleThreadSelection(threadKey, openThreadKey);
+      return;
+    }
+    if (event.altKey && !event.shiftKey) {
+      event.preventDefault();
+      openInSplitView(threadRef);
       return;
     }
     if (event.shiftKey) {
@@ -2788,6 +2803,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               ),
               canTurnIntoProject: canTurnThreadIntoProject(threadRef),
               canRename: !fromSearch,
+              canSplit: canOpenThreadInPanel(threadRef, routeThreadRef),
               supports: {
                 settlement: configLoaded,
                 autoSettleOptOut: supportsAutoSettleOptOut,
@@ -2821,6 +2837,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           return;
         }
         switch (clicked.value) {
+          case "split":
+            openInSplitView(threadRef);
+            return;
           case "filter-by-project":
             if (threadProjectGroup) {
               setProjectScopeKeys(
