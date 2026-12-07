@@ -98,3 +98,7 @@ export class HubOfferError extends Schema.TaggedError<HubOfferError>()("HubOffer
   /** The Hub's own explanation when it refused, e.g. the recipient's policy. */
   detail: Schema.optional(Schema.String),
 }) {}
+
+/** The org's shared plugins live in the git marketplace github.com/<org>/sl-plugins, plugin `sl`. */
+export const TEAM_MARKETPLACE = "sl-plugins";
+export const TEAM_PLUGIN = "sl";

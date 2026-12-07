@@ -1,3 +1,4 @@
+import { TEAM_MARKETPLACE, TEAM_PLUGIN } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -7,10 +8,9 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
-// The org's shared skills, agents and MCP servers: plugin `sl` of the git marketplace
-// github.com/<org>/sl-plugins. Claude Code clones and updates it itself.
-const MARKETPLACE = "sl-plugins";
-const PLUGIN = `sl@${MARKETPLACE}`;
+// Claude Code clones and updates the marketplace itself.
+const MARKETPLACE = TEAM_MARKETPLACE;
+const PLUGIN = `${TEAM_PLUGIN}@${MARKETPLACE}`;
 
 type Settings = Record<string, unknown>;
 const SettingsJson = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown), {
