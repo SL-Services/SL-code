@@ -4242,6 +4242,7 @@
   "23fefe40b683dceb": "Accessibility data",
   "6bf2a0fd092728b2": "Structured accessibility elements were included, but they have no readable names or values.",
   "2b3277dfb1df94a4": "The app or capture backend did not provide verified accessibility data.",
+  "bd47f80a5358bb77": "Open in split view",
   "bddd5bc556080b3d": "idle",
   "70008e4082e95e84": "pending",
   "af5b5767f15e256e": "running",
