@@ -69,14 +69,12 @@ export function RelayClientInstallDialog() {
             <DownloadIcon aria-hidden className="size-4.5 text-muted-foreground" />
           </div>
           <DialogTitle>
-            {isInstalling ? gt("Installing relay client") : gt("Install relay client?")}
+            {isInstalling ? gt`Installing relay client` : gt`Install relay client?`}
           </DialogTitle>
           <DialogDescription>
             {isInstalling
-              ? gt("SL Code is preparing this environment for secure access through T3 Connect.")
-              : gt(
-                  "SL Code needs the relay client to make this environment available through T3 Connect.",
-                )}
+              ? gt`T3 Code is preparing this environment for secure access through T3 Connect.`
+              : gt`T3 Code needs the relay client to make this environment available through T3 Connect.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel scrollFade={false}>
@@ -87,20 +85,17 @@ export function RelayClientInstallDialog() {
                   {activeStep ? m(activeStep.label) : null}
                 </p>
                 <p className="shrink-0 tabular-nums text-muted-foreground">
-                  {gt("{step} of {total}", {
-                    step: activeStepIndex + 1,
-                    total: installSteps.length,
-                  })}
+                  {gt`${{ step: activeStepIndex + 1 }} of ${{ total: installSteps.length }}`}
                 </p>
               </div>
               <progress
-                aria-label={gt("Relay client installation progress")}
+                aria-label={gt`Relay client installation progress`}
                 className="h-2 w-full appearance-none overflow-hidden rounded-full bg-muted [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:rounded-full [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary"
                 max={installSteps.length}
                 value={activeStepIndex + 1}
               />
               <p className="text-xs leading-relaxed text-muted-foreground">
-                <T>Keep SL Code open while the relay client is installed.</T>
+                <T>Keep T3 Code open while the relay client is installed.</T>
               </p>
             </div>
           ) : (
@@ -110,7 +105,7 @@ export function RelayClientInstallDialog() {
               </p>
               <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
                 <T>
-                  SL Code will download and install version{" "}
+                  T3 Code will download and install version{" "}
                   <Var>{view.status === "confirming" ? view.version : ""}</Var> locally.
                 </T>
               </p>
