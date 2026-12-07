@@ -57,7 +57,6 @@ export function HubConnectionSettings({
   const clear = useAtomCommand(hubOffersEnvironment.clearHub);
   const [url, setUrl] = useState<string | null>(null);
   const [org, setOrg] = useState<string | null>(null);
-  const [project, setProject] = useState<string | null>(null);
   const [checkouts, setCheckouts] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (status.data == null) return null;
@@ -65,7 +64,6 @@ export function HubConnectionSettings({
 
   const urlText = url ?? current.url;
   const orgText = org ?? current.org;
-  const projectText = project ?? current.project;
   const checkoutsValue = checkouts ?? checkoutsText(current.repos);
   const ready = urlText.trim() !== "" && orgText.trim() !== "";
 
@@ -76,7 +74,6 @@ export function HubConnectionSettings({
     if (result._tag === "Success") {
       setUrl(null);
       setOrg(null);
-      setProject(null);
       setCheckouts(null);
     } else if (!isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
@@ -149,13 +146,6 @@ export function HubConnectionSettings({
         />
         {current.configured ? (
           <>
-            <Input
-              size="sm"
-              value={projectText}
-              onChange={(event) => setProject(event.target.value)}
-              placeholder={gt("Project whose skills you also get (optional)")}
-              aria-label={gt("Project for skills")}
-            />
             <Textarea
               value={checkoutsValue}
               onChange={(event) => setCheckouts(event.target.value)}
@@ -192,7 +182,6 @@ export function HubConnectionSettings({
                     input: {
                       url: urlText.trim(),
                       org: orgText.trim(),
-                      project: projectText.trim(),
                       repos: parseCheckouts(checkoutsValue),
                     },
                   }),

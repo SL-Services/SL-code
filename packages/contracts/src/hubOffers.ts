@@ -68,7 +68,6 @@ export const HubStatus = Schema.Struct({
   source: Schema.Literals(["app", "environment", "none"]),
   url: Schema.String,
   org: Schema.String,
-  project: Schema.String,
   tokenSet: Schema.Boolean,
   /** The GitHub account the Hub session belongs to; empty when unknown. */
   login: Schema.String,
@@ -80,33 +79,11 @@ export type HubStatus = typeof HubStatus.Type;
 export const HubConfigInput = Schema.Struct({
   url: Schema.String,
   org: Schema.String,
-  project: Schema.String,
   repos: Schema.Record(Schema.String, Schema.String),
   /** A Hub session token. Left out, the server signs in with this machine's GitHub account. */
   token: Schema.optional(Schema.String),
 });
 export type HubConfigInput = typeof HubConfigInput.Type;
-
-/** A shared `SKILL.md`. `project` is null for an org-wide skill. */
-export const HubSkill = Schema.Struct({
-  name: TrimmedNonEmptyString,
-  content: Schema.String,
-  project: Schema.NullOr(Schema.String),
-});
-export type HubSkill = typeof HubSkill.Type;
-
-export const HubSkillsResult = Schema.Struct({
-  configured: Schema.Boolean,
-  skills: Schema.Array(HubSkill),
-});
-export type HubSkillsResult = typeof HubSkillsResult.Type;
-
-export const HubSkillPublishInput = Schema.Struct({
-  name: TrimmedNonEmptyString,
-  content: TrimmedNonEmptyString,
-  project: Schema.optional(TrimmedNonEmptyString),
-});
-export type HubSkillPublishInput = typeof HubSkillPublishInput.Type;
 
 export class HubOfferError extends Schema.TaggedError<HubOfferError>()("HubOfferError", {
   reason: Schema.Literals([

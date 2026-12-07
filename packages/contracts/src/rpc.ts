@@ -24,8 +24,6 @@ import {
   HubMembersResult,
   HubPoliciesResult,
   HubPolicyInput,
-  HubSkillPublishInput,
-  HubSkillsResult,
   HubMemberLinkInput,
   HubMemberLaunchInput,
   HubMemberLaunchResult,
@@ -632,8 +630,6 @@ export const WS_METHODS = {
   vaultList: "vault.list",
   vaultReveal: "vault.reveal",
   vaultDelete: "vault.delete",
-  hubSkillsList: "hubSkills.list",
-  hubSkillsPublish: "hubSkills.publish",
   peerLinksList: "peerLinks.list",
   peerLinksNames: "peerLinks.names",
   peerLinksLink: "peerLinks.link",
@@ -1078,18 +1074,6 @@ const WsVaultDeleteRpc = Rpc.make(WS_METHODS.vaultDelete, {
   payload: VaultEntryInput,
   success: Schema.Struct({}),
   error: Schema.Union([VaultError, EnvironmentAuthorizationError]),
-});
-
-const WsHubSkillsListRpc = Rpc.make(WS_METHODS.hubSkillsList, {
-  payload: Schema.Struct({}),
-  success: HubSkillsResult,
-  error: Schema.Union([HubOfferError, EnvironmentAuthorizationError]),
-});
-
-const WsHubSkillsPublishRpc = Rpc.make(WS_METHODS.hubSkillsPublish, {
-  payload: HubSkillPublishInput,
-  success: Schema.Struct({ name: Schema.String, version: Schema.Number }),
-  error: Schema.Union([HubOfferError, EnvironmentAuthorizationError]),
 });
 
 const WsPeerLinksListRpc = Rpc.make(WS_METHODS.peerLinksList, {
@@ -2676,8 +2660,6 @@ export const WsRpcGroup = RpcGroup.make(
   WsVaultListRpc,
   WsVaultRevealRpc,
   WsVaultDeleteRpc,
-  WsHubSkillsListRpc,
-  WsHubSkillsPublishRpc,
   WsPeerLinksListRpc,
   WsPeerLinksNamesRpc,
   WsPeerLinksLinkRpc,
