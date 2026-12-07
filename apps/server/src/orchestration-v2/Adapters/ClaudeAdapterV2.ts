@@ -1,4 +1,8 @@
-import { assembleProjectContext, personalContextDir } from "../../context/ProjectContext.ts";
+import {
+  assembleProjectContext,
+  keepsPersonalContext,
+  personalContextDir,
+} from "../../context/ProjectContext.ts";
 import * as DocumentText from "../../provider/DocumentText.ts";
 import {
   compactDynamicToolOutput,
@@ -14360,10 +14364,9 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                     const cwd = turnInput.runtimePolicy.cwd!;
                     return yield* assembleProjectContext({
                       cwd,
-                      // Delegated threads act for someone else, so the owner's private notes stay out.
-                      personalDir: isDelegatedAppThread(turnInput.appThread)
-                        ? null
-                        : personalContextDir(path, home, cwd),
+                      personalDir: keepsPersonalContext(turnInput.appThread)
+                        ? personalContextDir(path, home, cwd)
+                        : null,
                       fileSystem,
                       path,
                     });
