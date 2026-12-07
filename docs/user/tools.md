@@ -53,6 +53,9 @@ supported yet.
 **Settings → Skills** lists, for the project you pick, each skill its agents load: its badge says
 where it comes from (Team, Project, Global, a plugin's name, or Built-in) and the line under it is
 its file.
+With a team Hub set up, **Share with team** on a Global or Project skill opens a pull request that
+adds its folder to the team plugin; teammates get it once the pull request is merged. It uses this
+machine's GitHub sign-in, which needs write access to the org's `sl-plugins` repository.
 
 `"disabledSkills": ["grill-me"]` hides those skills from agents on the environment. Use each skill's
 exact name. Only Claude, Codex and OpenCode apply it; other agents have no way to hide one skill, so they

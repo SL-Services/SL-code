@@ -63,6 +63,11 @@ export function createHubOfferEnvironmentAtoms<R, E>(
         key: ({ environmentId, input }) => JSON.stringify([environmentId, input.login]),
       },
     }),
+    /** Opens a pull request that adds a skill on this machine to the team plugin. */
+    shareSkill: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:hub-skill:share",
+      tag: WS_METHODS.hubSkillShare,
+    }),
     /** Starts a task on a teammate's machine, linking to it first if needed. */
     launchOnMember: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:hub-members:launch",

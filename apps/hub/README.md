@@ -57,7 +57,7 @@ Le serveur T3 Code local se connecte au Hub si ces variables sont définies :
 | `SL_HUB_ORG`   | organisation (plugins, rapport d'expertise)                             |
 | `SL_HUB_REPOS` | JSON `{"projet": "/chemin/du/checkout"}` pour les revues et l'expertise |
 
-Se connecter au Hub depuis l'application déclare aussi à Claude Code (`~/.claude/settings.json`) la marketplace de l'organisation, le dépôt `github.com/<org>/sl-plugins`, et active son plugin `sl` : skills, agents et MCP communs, mis à jour automatiquement. Se déconnecter les retire ; `claude plugin disable sl@sl-plugins` coupe le plugin sans quitter le Hub.
+Se connecter au Hub depuis l'application déclare aussi à Claude Code (`~/.claude/settings.json`) la marketplace de l'organisation, le dépôt `github.com/<org>/sl-plugins`, et active son plugin `sl` : skills, agents et MCP communs, mis à jour automatiquement. Se déconnecter les retire ; `claude plugin disable sl@sl-plugins` coupe le plugin sans quitter le Hub. Pour proposer un skill à l'équipe : Réglages › Skills, « Share with team », qui ouvre une PR ajoutant son dossier sous `plugins/sl/skills/` (accès en écriture au dépôt requis).
 
 ## Limites connues
 

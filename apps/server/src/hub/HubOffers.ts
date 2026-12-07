@@ -53,6 +53,8 @@ export class HubOffers extends Context.Service<
     readonly hubStatus: Effect.Effect<HubStatus>;
     readonly setHub: (input: HubConfigInput) => Effect.Effect<void, HubOfferError>;
     readonly clearHub: Effect.Effect<void, HubOfferError>;
+    /** Opens a pull request that adds the skill to the org's team plugin; returns its URL. */
+    readonly shareSkill: (skillFile: string) => Effect.Effect<string, HubOfferError>;
   }
 >()("t3/hub/HubOffers") {}
 
@@ -287,6 +289,17 @@ export const layer = Layer.effect(
         });
         applyHub(environmentHub());
         yield* marketplace.apply(undefined);
+      }),
+      shareSkill: Effect.fn("HubOffers.shareSkill")(function* (skillFile) {
+        yield* ready();
+        const githubToken = yield* machineGithubToken;
+        if (!githubToken) {
+          return yield* new HubOfferError({
+            reason: "share_failed",
+            detail: "Sign in to GitHub on this machine first (gh auth login).",
+          });
+        }
+        return yield* marketplace.share({ org: org!, token: githubToken, skillFile });
       }),
     });
   }),

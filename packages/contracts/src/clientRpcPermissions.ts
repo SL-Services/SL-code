@@ -101,6 +101,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.hubPolicySet]: AuthAccessWriteScope,
   [WS_METHODS.hubMembersLink]: AuthAccessWriteScope,
   [WS_METHODS.hubMembersLaunch]: AuthAccessWriteScope,
+  // Sharing sends a skill's files from this machine to the org's plugin repository.
+  [WS_METHODS.hubSkillShare]: AuthAccessWriteScope,
   // The Hub setup decides which teammates can reach this machine.
   [WS_METHODS.hubConfigSet]: AuthAccessWriteScope,
   [WS_METHODS.hubConfigClear]: AuthAccessWriteScope,

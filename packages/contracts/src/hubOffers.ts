@@ -94,10 +94,18 @@ export class HubOfferError extends Schema.TaggedError<HubOfferError>()("HubOffer
     "login_failed",
     "link_failed",
     "launch_failed",
+    "share_failed",
   ]),
   /** The Hub's own explanation when it refused, e.g. the recipient's policy. */
   detail: Schema.optional(Schema.String),
 }) {}
+
+/** A skill on this machine, by its SKILL.md, for the team plugin. */
+export const HubShareSkillInput = Schema.Struct({ path: TrimmedNonEmptyString });
+export type HubShareSkillInput = typeof HubShareSkillInput.Type;
+
+export const HubShareSkillResult = Schema.Struct({ url: Schema.String });
+export type HubShareSkillResult = typeof HubShareSkillResult.Type;
 
 /** The org's shared plugins live in the git marketplace github.com/<org>/sl-plugins, plugin `sl`. */
 export const TEAM_MARKETPLACE = "sl-plugins";

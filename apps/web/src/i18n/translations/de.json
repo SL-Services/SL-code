@@ -10866,6 +10866,11 @@
     },
     " dieses Gateway ist."
   ],
+  "33a5c6ed15431a0e": "Pull Request für {name} geöffnet",
+  "d36e85fe7a82d1e5": "Dein Team erhält den Skill, sobald er gemergt ist.",
+  "9ddb69a668cae4c7": "Pull Request öffnen",
+  "75c9082fe7813d9d": "{name} konnte nicht geteilt werden",
+  "e869ad726d0fe4c1": "Mit dem Team teilen",
   "261ef4dd4b4d0788": "Team",
   "800a7a495685357f": "Global",
   "c9a7c50f6de62fd6": "Integriert",
