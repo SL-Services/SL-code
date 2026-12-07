@@ -192,7 +192,11 @@ describe("TeamLinks", () => {
         prompt: "Fix the login bug\nIt fails on Safari.",
         baseBranch: "main",
       });
-      expect(started).toEqual({ environmentId: "env-bob", threadId: "t-1" });
+      expect(started).toEqual({
+        environmentId: "env-bob",
+        threadId: "t-1",
+        title: "Fix the login bug",
+      });
       const supervised = { runtimeMode: "approval-required", interactionMode: "default" };
       expect(calls.map(({ tool, limits }) => [tool, limits])).toEqual([
         ["t3_project_list", supervised],

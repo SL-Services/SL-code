@@ -1,7 +1,9 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";
 
+import { useLocalStorage, writeLocalStorageValue } from "~/hooks/useLocalStorage";
 import { hubOffersEnvironment } from "./hubOffers";
 import { useEnvironmentQuery } from "./query";
 
@@ -36,3 +38,22 @@ export function useDraftTeammate(environmentId: EnvironmentId, draftId: string |
       : (teammates.find((candidate) => candidate.login === login) ?? { login, name: login });
   return { teammates, teammate, setTeammate };
 }
+
+const SentTask = Schema.Struct({
+  via: Schema.String,
+  environmentId: Schema.String,
+  threadId: Schema.String,
+  title: Schema.String,
+  login: Schema.String,
+});
+export type SentTask = typeof SentTask.Type;
+const SentTasks = Schema.Array(SentTask);
+const SENT_KEY = "sl:sent-to-teammates";
+const SENT_MAX = 20;
+const NONE: ReadonlyArray<SentTask> = [];
+
+/** Tasks sent to teammates from this browser, newest first: their threads live on the teammate's machine. */
+export const useSentTasks = () => useLocalStorage(SENT_KEY, NONE, SentTasks);
+
+export const rememberSentTask = (task: SentTask) =>
+  writeLocalStorageValue(SENT_KEY, (tasks) => [task, ...tasks].slice(0, SENT_MAX), NONE, SentTasks);
