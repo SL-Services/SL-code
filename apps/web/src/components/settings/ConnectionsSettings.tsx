@@ -50,8 +50,6 @@ import { ConnectDeviceApprovalSettings } from "./ConnectDeviceApprovalSettings";
 import { EnvironmentIconMenu } from "./EnvironmentIconPicker";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { EnvironmentsMap } from "./EnvironmentsMap";
-import { HubOffersSettings } from "./HubOffersSettings";
-import { DiscordSettings } from "./DiscordSettings";
 import { HubConnectionSettings } from "./HubConnectionSettings";
 import { HubPolicySettings } from "./HubPolicySettings";
 import { HubTeammatesSettings } from "./HubTeammatesSettings";
@@ -1949,12 +1947,6 @@ function ConnectionsSettingsContent({
           environmentId={environment.environmentId}
         />
       ))}
-      {hubOfferHosts.slice(0, 1).map((environment) => (
-        <DiscordSettings
-          key={environment.environmentId}
-          environmentId={environment.environmentId}
-        />
-      ))}
       {hubOfferHosts.map((environment) => (
         <HubTeammatesSettings
           key={environment.environmentId}
@@ -1965,13 +1957,6 @@ function ConnectionsSettingsContent({
         <HubPolicySettings
           key={environment.environmentId}
           environmentId={environment.environmentId}
-        />
-      ))}
-      {hubOfferHosts.map((environment) => (
-        <HubOffersSettings
-          key={environment.environmentId}
-          environmentId={environment.environmentId}
-          environmentLabel={hubOfferHosts.length > 1 ? environment.label : null}
         />
       ))}
       {environmentsView === "list"

@@ -39,8 +39,8 @@ const checkoutsText = (repos: Readonly<Record<string, string>>) =>
     .join("\n");
 
 /**
- * Connects this machine to the team's Hub, which turns on delegation, control, shared skills and
- * the Vault's team features. Signing in uses this machine's GitHub account; saving applies at once.
+ * Connects this machine to the team's Hub, which turns on teammates, shared skills and the
+ * Vault's team features. Signing in uses this machine's GitHub account; saving applies at once.
  */
 export function HubConnectionSettings({
   environmentId,
@@ -59,7 +59,6 @@ export function HubConnectionSettings({
   const [org, setOrg] = useState<string | null>(null);
   const [project, setProject] = useState<string | null>(null);
   const [checkouts, setCheckouts] = useState<string | null>(null);
-  const [control, setControl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (status.data == null) return null;
   const current = status.data;
@@ -68,7 +67,6 @@ export function HubConnectionSettings({
   const orgText = org ?? current.org;
   const projectText = project ?? current.project;
   const checkoutsValue = checkouts ?? checkoutsText(current.repos);
-  const controlText = control ?? current.controlProjects.join(", ");
   const ready = urlText.trim() !== "" && orgText.trim() !== "";
 
   const run = async (action: () => Promise<{ readonly _tag: string }>, failure: string) => {
@@ -80,7 +78,6 @@ export function HubConnectionSettings({
       setOrg(null);
       setProject(null);
       setCheckouts(null);
-      setControl(null);
     } else if (!isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
       const reason =
@@ -110,9 +107,7 @@ export function HubConnectionSettings({
       <div className={`${ITEM_ROW_CLASSNAME} space-y-2`}>
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs text-muted-foreground">
-            {gt(
-              "Connect to your team's Hub to delegate tasks, take over teammates' agents, share skills and answer requests.",
-            )}
+            {gt("Connect to your team's Hub to send tasks to teammates and share skills.")}
           </p>
           <Badge variant={current.configured ? "success" : "outline"}>
             {current.configured ? gt("Connected") : gt("Not set up")}
@@ -168,13 +163,6 @@ export function HubConnectionSettings({
               aria-label={gt("Local checkouts")}
               rows={3}
             />
-            <Input
-              size="sm"
-              value={controlText}
-              onChange={(event) => setControl(event.target.value)}
-              placeholder={gt("Projects teammates may take over here (optional)")}
-              aria-label={gt("Projects open to control")}
-            />
           </>
         ) : null}
         <div className="flex justify-end gap-2">
@@ -206,10 +194,6 @@ export function HubConnectionSettings({
                       org: orgText.trim(),
                       project: projectText.trim(),
                       repos: parseCheckouts(checkoutsValue),
-                      controlProjects: controlText
-                        .split(",")
-                        .map((name) => name.trim())
-                        .filter(Boolean),
                     },
                   }),
                 gt("Could not connect to the Hub"),

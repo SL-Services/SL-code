@@ -169,7 +169,6 @@ export const reviewPullRequest = Effect.fnUntraced(function* (input: {
   const outcome = yield* runTask({
     task: {
       taskId: request.runId,
-      kind: "qa",
       project: request.project,
       prompt: buildReviewPrompt({ title: request.title, patch: diff.patch, context }),
       hideGlobs: DEFAULT_HIDE,

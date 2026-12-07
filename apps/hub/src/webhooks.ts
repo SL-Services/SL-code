@@ -2,7 +2,7 @@ import * as NodeCrypto from "node:crypto";
 
 import type { Db } from "./db.ts";
 import type { Relay } from "./relay.ts";
-import { fail, json } from "./tasks.ts";
+import { fail, json } from "./links.ts";
 
 interface ChangeRequestEvent {
   readonly number: number;

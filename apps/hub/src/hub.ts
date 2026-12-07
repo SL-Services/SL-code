@@ -4,7 +4,7 @@ import type { Db } from "./db.ts";
 import type { GithubApi } from "./github.ts";
 import type { Relay } from "./relay.ts";
 import { createExperts } from "./experts.ts";
-import { createTasks, fail, json } from "./tasks.ts";
+import { createLinks, fail, json } from "./links.ts";
 import { createWebhooks } from "./webhooks.ts";
 
 const SESSION_DAYS = 30;
@@ -38,7 +38,7 @@ export function createHub(deps: {
   readonly linkTimeoutMs?: number;
 }) {
   const { db, github, relay } = deps;
-  const tasks = createTasks({
+  const links = createLinks({
     db,
     relay,
     ...(deps.linkTimeoutMs === undefined ? {} : { linkTimeoutMs: deps.linkTimeoutMs }),
@@ -206,28 +206,13 @@ export function createHub(deps: {
       return json(200, { org, members: count });
     }
 
-    if (method === "GET" && path === "/v1/tasks/pending") return tasks.pending(me);
-
     const linkAnswer = /^\/v1\/links\/([0-9a-f-]{36})$/.exec(path);
     if (method === "POST" && linkAnswer !== null) {
-      return tasks.answerLink(
+      return links.answerLink(
         me,
         linkAnswer[1]!,
         (await req.json().catch(() => ({}))) as Record<string, any>,
       );
-    }
-
-    const taskRoute = /^\/v1\/tasks\/([0-9a-f-]{36})(\/respond|\/progress|\/cancel)?$/.exec(path);
-    if (taskRoute !== null) {
-      const id = taskRoute[1]!;
-      const body =
-        method === "POST" ? ((await req.json().catch(() => ({}))) as Record<string, any>) : {};
-      if (method === "GET" && taskRoute[2] === undefined) return tasks.get(me, id);
-      if (method === "POST" && taskRoute[2] === "/respond")
-        return tasks.respond(me, id, body.accept === true);
-      if (method === "POST" && taskRoute[2] === "/progress") return tasks.progress(me, id, body);
-      if (method === "POST" && taskRoute[2] === "/cancel") return tasks.cancel(me, id);
-      return fail(404, "not found");
     }
 
     const orgRoute = /^\/v1\/orgs\/([a-z0-9-]+)(\/.*)?$/.exec(path);
@@ -246,23 +231,15 @@ export function createHub(deps: {
     }
 
     if (method === "PUT" && rest === "/policy") {
-      return tasks.putPolicy(
+      return links.putPolicy(
         me,
         membership.id,
         (await req.json().catch(() => ({}))) as Record<string, any>,
       );
     }
-    if (method === "GET" && rest === "/policy") return tasks.policies(me, membership.id);
+    if (method === "GET" && rest === "/policy") return links.policies(me, membership.id);
     if (method === "POST" && rest === "/links") {
-      return tasks.requestLink(
-        me,
-        membership.id,
-        (await req.json().catch(() => ({}))) as Record<string, any>,
-      );
-    }
-    if (method === "GET" && rest === "/tasks") return tasks.history(me, membership.id);
-    if (method === "POST" && rest === "/tasks") {
-      return tasks.create(
+      return links.requestLink(
         me,
         membership.id,
         (await req.json().catch(() => ({}))) as Record<string, any>,
@@ -271,17 +248,8 @@ export function createHub(deps: {
 
     if (method === "GET" && rest === "/members") {
       const rows = (
-        await db.query<{
-          id: number;
-          login: string;
-          name: string | null;
-          role: string;
-          running: number;
-        }>(
-          `SELECT u.id, u.login, u.name, m.role,
-             (SELECT count(*)::int FROM tasks t
-              WHERE t.to_user = u.id AND t.org_id = m.org_id
-                AND t.status IN ('accepted', 'running')) AS running
+        await db.query<{ id: number; login: string; name: string | null; role: string }>(
+          `SELECT u.id, u.login, u.name, m.role
            FROM org_members m JOIN users u ON u.id = m.user_id
            WHERE m.org_id = $1 ORDER BY u.login`,
           [membership.id],
