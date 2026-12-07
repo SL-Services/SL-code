@@ -46,6 +46,8 @@ export const HubMember = Schema.Struct({
   online: Schema.Boolean,
   /** Tasks their agent is working on now. Absent from older Hubs. */
   running: Schema.optional(Schema.Number),
+  /** The member this machine signs in as. Absent from older Hubs. */
+  self: Schema.optional(Schema.Boolean),
 });
 export type HubMember = typeof HubMember.Type;
 
@@ -54,6 +56,9 @@ export const HubMembersResult = Schema.Struct({
   members: Schema.Array(HubMember),
 });
 export type HubMembersResult = typeof HubMembersResult.Type;
+
+export const HubMemberLinkInput = Schema.Struct({ login: TrimmedNonEmptyString });
+export type HubMemberLinkInput = typeof HubMemberLinkInput.Type;
 
 export const HubTaskCreateInput = Schema.Struct({
   to: TrimmedNonEmptyString,
@@ -216,6 +221,7 @@ export class HubOfferError extends Schema.TaggedError<HubOfferError>()("HubOffer
     "hub_refused",
     "invalid_config",
     "login_failed",
+    "link_failed",
   ]),
   /** The Hub's own explanation when it refused, e.g. the recipient's policy. */
   detail: Schema.optional(Schema.String),

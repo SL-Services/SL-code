@@ -1,3 +1,5 @@
+import * as NodeCrypto from "node:crypto";
+
 import type { Db } from "./db.ts";
 import type { Relay } from "./relay.ts";
 
@@ -41,8 +43,28 @@ const publicTask = (t: TaskRow) => ({
 });
 
 /** Delegation and Q&A between members: policy checks, the HITL handshake, and relaying. */
-export function createTasks(deps: { readonly db: Db; readonly relay: Relay }) {
+type LinkAnswer =
+  | { readonly urls: Array<string>; readonly code: string }
+  | { readonly error: string };
+
+const isLinkAnswer = (body: Record<string, any>): body is LinkAnswer =>
+  typeof body.error === "string"
+    ? body.error.length <= 500
+    : typeof body.code === "string" &&
+      body.code.length <= 200 &&
+      Array.isArray(body.urls) &&
+      body.urls.length > 0 &&
+      body.urls.length <= 8 &&
+      body.urls.every((url: unknown) => typeof url === "string" && /^https?:\/\/\S+$/.test(url));
+
+export function createTasks(deps: {
+  readonly db: Db;
+  readonly relay: Relay;
+  readonly linkTimeoutMs?: number;
+}) {
   const { db, relay } = deps;
+  // A link code waits here only until the asker gets it: the Hub never stores one.
+  const linkRequests = new Map<string, { to: number; answer: (answer?: LinkAnswer) => void }>();
   const one = async <T>(sql: string, params: ReadonlyArray<unknown>) =>
     (await db.query<T>(sql, params)).rows[0];
 
@@ -95,6 +117,42 @@ export function createTasks(deps: { readonly db: Db; readonly relay: Relay }) {
   });
 
   return {
+    /** Asks a teammate's server for a code linking the asker's server there, at most approval-required. */
+    async requestLink(me: User, orgId: number, body: { to?: string }) {
+      if (!body.to) return fail(400, "to required");
+      const target = await userByLogin(orgId, body.to);
+      if (target === undefined) return fail(404, "recipient is not in this org");
+      if (target.id === me.id) return fail(400, "cannot link to yourself");
+      if ((await policyFor(target.id, orgId, me.id)).delegation === "deny")
+        return fail(403, "recipient does not accept teammates' agents");
+      if (!relay.isOnline(target.id)) return fail(409, "recipient is offline");
+      const requestId = NodeCrypto.randomUUID();
+      const answer = await new Promise<LinkAnswer | undefined>((resolve) => {
+        const timer = setTimeout(() => resolve(undefined), deps.linkTimeoutMs ?? 20_000);
+        linkRequests.set(requestId, {
+          to: target.id,
+          answer: (value) => {
+            clearTimeout(timer);
+            resolve(value);
+          },
+        });
+        relay.ephemeral(target.id, "link.request", { requestId, from: me.login });
+      });
+      linkRequests.delete(requestId);
+      if (answer === undefined) return fail(504, "recipient's server did not answer");
+      return "error" in answer ? fail(403, answer.error) : json(200, answer);
+    },
+
+    answerLink(me: User, requestId: string, body: Record<string, any>) {
+      const request = linkRequests.get(requestId);
+      if (request === undefined || request.to !== me.id) return fail(404, "no such link request");
+      if (!isLinkAnswer(body)) return fail(400, "urls and code, or error, required");
+      request.answer(
+        "error" in body ? { error: body.error } : { urls: body.urls, code: body.code },
+      );
+      return json(200, { ok: true });
+    },
+
     async putPolicy(
       me: User,
       orgId: number,

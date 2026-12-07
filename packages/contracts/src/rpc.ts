@@ -30,6 +30,7 @@ import {
   HubTaskCancelInput,
   HubSkillPublishInput,
   HubSkillsResult,
+  HubMemberLinkInput,
   HubOfferError,
   HubOfferRespondInput,
   HubOffersListResult,
@@ -630,6 +631,7 @@ export const WS_METHODS = {
   hubOffersList: "hubOffers.list",
   hubOffersRespond: "hubOffers.respond",
   hubMembersList: "hubMembers.list",
+  hubMembersLink: "hubMembers.link",
   hubTasksList: "hubTasks.list",
   hubTasksCreate: "hubTasks.create",
   hubPolicyList: "hubPolicy.list",
@@ -1042,6 +1044,12 @@ const WsHubOffersRespondRpc = Rpc.make(WS_METHODS.hubOffersRespond, {
 const WsHubMembersListRpc = Rpc.make(WS_METHODS.hubMembersList, {
   payload: Schema.Struct({}),
   success: HubMembersResult,
+  error: Schema.Union([HubOfferError, EnvironmentAuthorizationError]),
+});
+
+const WsHubMembersLinkRpc = Rpc.make(WS_METHODS.hubMembersLink, {
+  payload: HubMemberLinkInput,
+  success: PeerLink,
   error: Schema.Union([HubOfferError, EnvironmentAuthorizationError]),
 });
 
@@ -2729,6 +2737,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsHubPolicySetRpc,
   WsHubTasksHistoryRpc,
   WsHubTasksCancelRpc,
+  WsHubMembersLinkRpc,
   WsHubConfigGetRpc,
   WsHubConfigSetRpc,
   WsHubConfigClearRpc,

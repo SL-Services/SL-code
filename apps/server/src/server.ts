@@ -1,4 +1,5 @@
 import * as HubOffers from "./hub/HubOffers.ts";
+import * as TeamLinks from "./hub/TeamLinks.ts";
 import { layerDiscordBridge } from "./hub/DiscordBridge.ts";
 import { layerHubRelay } from "./hub/HubRelay.ts";
 import { layerHubSkillSync } from "./hub/SkillSync.ts";
@@ -907,6 +908,9 @@ const layerCommandReadiness = HttpRouter.middleware(
   { global: true },
 );
 
+// One instance for clients asking to link a teammate and the relay answering teammates who ask.
+const layerTeamLinks = TeamLinks.layer.pipe(Layer.provide(HubOffers.layerWithStore));
+
 const layerMakeRoutes = Layer.mergeAll(
   Layer.mergeAll(
     HttpApiBuilder.layer(EnvironmentHttpApi).pipe(
@@ -968,10 +972,12 @@ const layerMakeRoutes = Layer.mergeAll(
   Layer.provide(PreviewBrowser.layer),
   // Links to other environments, shared by clients (WebSocket) and agents (/mcp).
   Layer.provide(
-    Layer.mergeAll(PeerForwarding.layer, PeerThreadRelay.layer, PeerClientPairing.layer).pipe(
-      Layer.provideMerge(PeerMcpClient.layer),
-      Layer.provideMerge(PeerLinks.layer),
-    ),
+    Layer.mergeAll(
+      PeerForwarding.layer,
+      PeerThreadRelay.layer,
+      PeerClientPairing.layer,
+      layerTeamLinks,
+    ).pipe(Layer.provideMerge(PeerMcpClient.layer), Layer.provideMerge(PeerLinks.layer)),
   ),
   Layer.provide(
     SpeechService.layer.pipe(
@@ -1434,6 +1440,8 @@ const layerMakeServer = Layer.unwrap(
       layerCloudDesiredLinkReconcile,
       layerHubSkillSync.pipe(Layer.provide(HubOffers.layerWithStore)),
       layerHubRelay.pipe(
+        Layer.provide(layerTeamLinks),
+        Layer.provide(PeerLinks.layer),
         Layer.provide(layerPullRequestService),
         Layer.provide(HubOffers.layerWithStore),
       ),

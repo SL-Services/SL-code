@@ -51,7 +51,7 @@ beforeEach(async () => {
   relayRef = relay;
   userId = async (login) =>
     (await db.query<{ id: number }>("SELECT id FROM users WHERE login = $1", [login])).rows[0]!.id;
-  const { handle } = createHub({ db, github, relay });
+  const { handle } = createHub({ db, github, relay, linkTimeoutMs: 100 });
   call = async (method, path, opts = {}) => {
     const res = await handle(
       new Request(`http://hub${path}`, {
@@ -109,9 +109,9 @@ describe("hub", () => {
     // Members join on their own, without an admin resync.
     const bob = (await signIn("bob-token", "acme")).body.token;
     const list = await call("GET", "/v1/orgs/acme/members", { token: bob });
-    expect(list.body.members.map((m: any) => [m.login, m.role])).toEqual([
-      ["ada", "admin"],
-      ["bob", "member"],
+    expect(list.body.members.map((m: any) => [m.login, m.role, m.self])).toEqual([
+      ["ada", "admin", false],
+      ["bob", "member", true],
     ]);
   });
 
@@ -196,6 +196,52 @@ describe("tasks and relay", () => {
     const bob = await sessionFor("bob-token");
     return { ada, bob };
   }
+
+  it("hands an online teammate's link code to the asker, never keeping it", async () => {
+    const { ada, bob } = await setup();
+    const ask = () => call("POST", "/v1/orgs/acme/links", { token: ada, body: { to: "bob" } });
+    expect((await ask()).status).toBe(403);
+    await call("PUT", "/v1/orgs/acme/policy", { token: bob, body: { delegation: "ask" } });
+    expect((await ask()).status).toBe(409);
+
+    // Bob's server answers the request it receives with a code it minted.
+    const offer = { urls: ["http://bob.tail:3773"], code: "LINK-CODE" };
+    const requests: Array<any> = [];
+    await relayRef.attach(await userId("bob"), {
+      send: (text) => {
+        const frame = JSON.parse(text);
+        requests.push(frame);
+        void call("POST", `/v1/links/${frame.payload.requestId}`, { token: ada, body: offer })
+          .then((stolen) => expect(stolen.status).toBe(404))
+          .then(() =>
+            call("POST", `/v1/links/${frame.payload.requestId}`, { token: bob, body: offer }),
+          );
+      },
+    });
+    const linked = await ask();
+    expect(linked.body).toEqual(offer);
+    expect(requests).toMatchObject([{ id: null, event: "link.request", payload: { from: "ada" } }]);
+    expect((await call("POST", "/v1/orgs/acme/links", { token: ada, body: {} })).status).toBe(400);
+  });
+
+  it("says why a teammate's server refused or did not answer a link", async () => {
+    const { ada, bob } = await setup();
+    await call("PUT", "/v1/orgs/acme/policy", { token: bob, body: { delegation: "auto" } });
+    const ask = () => call("POST", "/v1/orgs/acme/links", { token: ada, body: { to: "bob" } });
+    const silent = { send: () => {} };
+    await relayRef.attach(await userId("bob"), silent);
+    expect((await ask()).status).toBe(504);
+    relayRef.detach(await userId("bob"), silent);
+
+    await relayRef.attach(await userId("bob"), {
+      send: (text) =>
+        void call("POST", `/v1/links/${JSON.parse(text).payload.requestId}`, {
+          token: bob,
+          body: { error: "Linked environments is off on this machine." },
+        }),
+    });
+    expect((await ask()).body).toEqual({ error: "Linked environments is off on this machine." });
+  });
 
   it("denies by default, then honours the recipient's policy", async () => {
     const { ada, bob } = await setup();

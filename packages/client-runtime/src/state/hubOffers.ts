@@ -115,6 +115,15 @@ export function createHubOfferEnvironmentAtoms<R, E>(
         Effect.sync(() => registry.refresh(skills({ environmentId, input: {} }))),
     }),
     members,
+    /** Links this environment to a teammate's through the Hub. One at a time per teammate. */
+    linkMember: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:hub-members:link",
+      tag: WS_METHODS.hubMembersLink,
+      concurrency: {
+        mode: "singleFlight",
+        key: ({ environmentId, input }) => JSON.stringify([environmentId, input.login]),
+      },
+    }),
     create: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:hub-tasks:create",
       tag: WS_METHODS.hubTasksCreate,
