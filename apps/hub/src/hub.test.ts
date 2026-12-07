@@ -181,7 +181,7 @@ describe("hub", () => {
   });
 });
 
-describe("tasks and relay", () => {
+describe("links and relay", () => {
   const fakeSocket = () => {
     const frames: Array<{ id: number | null; event: string; payload: any }> = [];
     return { frames, send: (text: string) => frames.push(JSON.parse(text)) };
@@ -243,184 +243,43 @@ describe("tasks and relay", () => {
     expect((await ask()).body).toEqual({ error: "Linked environments is off on this machine." });
   });
 
-  it("denies by default, then honours the recipient's policy", async () => {
+  it("lets one teammate link under a rule more specific than the default", async () => {
     const { ada, bob } = await setup();
-    const ask = { to: "bob", kind: "delegate", prompt: "fix it", project: "web" };
-    expect((await call("POST", "/v1/orgs/acme/tasks", { token: ada, body: ask })).status).toBe(403);
-    expect(
-      (await call("POST", "/v1/orgs/acme/tasks", { token: ada, body: { ...ask, kind: "qa" } }))
-        .status,
-    ).toBe(403);
-
+    const ask = () => call("POST", "/v1/orgs/acme/links", { token: ada, body: { to: "bob" } });
+    await call("PUT", "/v1/orgs/acme/policy", { token: bob, body: { delegation: "auto" } });
     await call("PUT", "/v1/orgs/acme/policy", {
       token: bob,
-      body: { qa: true, delegation: "ask" },
+      body: { peer: "ada", delegation: "deny" },
     });
-    expect(
-      (await call("POST", "/v1/orgs/acme/tasks", { token: ada, body: { ...ask, kind: "qa" } })).body
-        .status,
-    ).toBe("accepted");
-    expect((await call("POST", "/v1/orgs/acme/tasks", { token: ada, body: ask })).body.status).toBe(
-      "offered",
-    );
-
+    expect((await ask()).status).toBe(403);
     await call("PUT", "/v1/orgs/acme/policy", {
       token: bob,
-      body: { peer: "ada", qa: true, delegation: "auto" },
+      body: { peer: "ada", delegation: "ask" },
     });
-    expect((await call("POST", "/v1/orgs/acme/tasks", { token: ada, body: ask })).body.status).toBe(
-      "accepted",
-    );
-  });
-
-  it("lets a teammate control an agent only inside the projects the owner named", async () => {
-    const { ada, bob } = await setup();
-    const control = { to: "bob", kind: "control", prompt: "run the tests", project: "web" };
-    const send = (body: object) => call("POST", "/v1/orgs/acme/tasks", { token: ada, body });
-    expect((await send(control)).status).toBe(403);
-
-    // Control with nowhere to act is a mistake, not a grant.
-    const empty = await call("PUT", "/v1/orgs/acme/policy", {
-      token: bob,
-      body: { control: "auto" },
-    });
-    expect(empty.status).toBe(400);
-
-    await call("PUT", "/v1/orgs/acme/policy", {
-      token: bob,
-      body: { control: "ask", controlProjects: ["web"] },
-    });
-    expect((await send({ ...control, project: "api" })).status).toBe(403);
-    expect((await send({ ...control, project: undefined })).status).toBe(403);
-    const asked = await send(control);
-    expect(asked.body).toMatchObject({ kind: "control", status: "offered" });
-    expect(asked.body.session).toMatch(/^[0-9a-f-]{36}$/);
-
-    await call("PUT", "/v1/orgs/acme/policy", {
-      token: bob,
-      body: { control: "auto", controlProjects: ["web"] },
-    });
-    const auto = await send({ ...control, session: asked.body.session });
-    expect(auto.body).toMatchObject({ status: "accepted", session: asked.body.session });
-
-    const policies = await call("GET", "/v1/orgs/acme/policy", { token: bob });
-    expect(policies.body.policies).toEqual([
-      { peer: null, qa: false, delegation: "deny", control: "auto", controlProjects: ["web"] },
+    // Past the rule, the request only waits for Bob's server, which is offline here.
+    expect((await ask()).status).toBe(409);
+    expect((await call("GET", "/v1/orgs/acme/policy", { token: bob })).body.policies).toEqual([
+      { peer: null, delegation: "auto" },
+      { peer: "ada", delegation: "ask" },
     ]);
-  });
-
-  it("lets either side cancel an unfinished task and keeps a history", async () => {
-    const { ada, bob } = await setup();
-    await call("PUT", "/v1/orgs/acme/policy", {
-      token: bob,
-      body: { control: "auto", controlProjects: ["web"] },
-    });
-    const bobSocket = fakeSocket();
-    await relayRef.attach(await userId("bob"), bobSocket);
-    const task = await call("POST", "/v1/orgs/acme/tasks", {
-      token: ada,
-      body: { to: "bob", kind: "control", prompt: "refactor", project: "web" },
-    });
-    const id = task.body.id;
-
-    expect((await call("POST", `/v1/tasks/${id}/cancel`, { token: bob })).body.status).toBe(
-      "cancelled",
-    );
-    expect(bobSocket.frames.map((f) => f.event)).toContain("task.cancel");
-    expect((await call("POST", `/v1/tasks/${id}/cancel`, { token: bob })).status).toBe(409);
-    // A cancelled task takes no more progress from the node that was running it.
     expect(
-      (await call("POST", `/v1/tasks/${id}/progress`, { token: bob, body: { status: "done" } }))
+      (await call("PUT", "/v1/orgs/acme/policy", { token: bob, body: { delegation: "maybe" } }))
         .status,
-    ).toBe(409);
-
-    const history = await call("GET", "/v1/orgs/acme/tasks", { token: bob });
-    expect(history.body.tasks[0]).toMatchObject({
-      id,
-      from: "ada",
-      to: "bob",
-      kind: "control",
-      status: "cancelled",
-    });
-    const members = await call("GET", "/v1/orgs/acme/members", { token: ada });
-    expect(members.body.members.find((m: any) => m.login === "bob").running).toBe(0);
-  });
-
-  it("runs the human-in-the-loop handshake and relays progress", async () => {
-    const { ada, bob } = await setup();
-    await call("PUT", "/v1/orgs/acme/policy", { token: bob, body: { delegation: "ask" } });
-    const adaId = await userId("ada");
-    const bobId = await userId("bob");
-    const bobSocket = fakeSocket();
-    const adaSocket = fakeSocket();
-    await relayRef.attach(bobId, bobSocket);
-    await relayRef.attach(adaId, adaSocket);
-
-    const created = await call("POST", "/v1/orgs/acme/tasks", {
-      token: ada,
-      body: { to: "bob", kind: "delegate", prompt: "fix it", project: "web" },
-    });
-    const id = created.body.id;
-    const pending = async () =>
-      (await call("GET", "/v1/tasks/pending", { token: bob })).body.offers.map(
-        (o: any) => o.taskId,
-      );
-    expect(await pending()).toEqual([id]);
-    expect(bobSocket.frames.map((f) => f.event)).toEqual(["task.offered"]);
-    expect(bobSocket.frames[0]!.payload).toMatchObject({
-      taskId: id,
-      from: "ada",
-      prompt: "fix it",
-    });
-
-    expect(
-      (await call("POST", `/v1/tasks/${id}/respond`, { token: ada, body: { accept: true } }))
-        .status,
-    ).toBe(404);
-    expect(
-      (await call("POST", `/v1/tasks/${id}/progress`, { token: bob, body: { chunk: "x" } })).status,
-    ).toBe(409);
-    expect(
-      (await call("POST", `/v1/tasks/${id}/respond`, { token: bob, body: { accept: true } })).body
-        .status,
-    ).toBe("accepted");
-    expect(bobSocket.frames.map((f) => f.event)).toEqual(["task.offered", "task.run"]);
-    expect(await pending()).toEqual([]);
-
-    await call("POST", `/v1/tasks/${id}/progress`, { token: bob, body: { chunk: "working" } });
-    await call("POST", `/v1/tasks/${id}/progress`, {
-      token: bob,
-      body: { status: "done", result: "ok", branch: `agent-task/${id}` },
-    });
-    expect(adaSocket.frames.map((f) => f.event)).toEqual([
-      "task.update",
-      "task.chunk",
-      "task.update",
-    ]);
-    expect(adaSocket.frames[1]!.id).toBeNull();
-    expect((await call("GET", `/v1/tasks/${id}`, { token: ada })).body).toMatchObject({
-      status: "done",
-      result: "ok",
-      branch: `agent-task/${id}`,
-    });
+    ).toBe(400);
   });
 
   it("queues for an offline node, replays until acked, and shows presence", async () => {
-    const { ada, bob } = await setup();
-    await call("PUT", "/v1/orgs/acme/policy", { token: bob, body: { delegation: "auto" } });
+    const { ada } = await setup();
     const members = async () =>
       (await call("GET", "/v1/orgs/acme/members", { token: ada })).body.members;
     expect((await members()).find((m: any) => m.login === "bob").online).toBe(false);
 
-    await call("POST", "/v1/orgs/acme/tasks", {
-      token: ada,
-      body: { to: "bob", kind: "delegate", prompt: "later" },
-    });
     const bobId = await userId("bob");
+    await relayRef.publish(bobId, "review.request", { number: 1 });
     const first = fakeSocket();
     await relayRef.attach(bobId, first);
     expect((await members()).find((m: any) => m.login === "bob").online).toBe(true);
-    expect(first.frames.map((f) => f.event)).toEqual(["task.run"]);
+    expect(first.frames.map((f) => f.event)).toEqual(["review.request"]);
 
     const second = fakeSocket();
     relayRef.detach(bobId, first);

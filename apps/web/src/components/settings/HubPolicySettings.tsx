@@ -11,20 +11,19 @@ import { hubOffersEnvironment } from "~/state/hubOffers";
 import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
-import { Checkbox } from "../ui/checkbox";
-import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { toastManager } from "../ui/toast";
 import { ITEM_ROW_CLASSNAME } from "./itemRows";
 import { SettingsSection } from "./settingsLayout";
 
-type Grant = "deny" | "ask" | "auto";
-const asGrant = (value: unknown): Grant => (value === "ask" || value === "auto" ? value : "deny");
+type Grant = "deny" | "ask";
+// Links are always supervised, so an older "auto" rule allows the same as "ask".
+const asGrant = (value: unknown): Grant => (value === "ask" || value === "auto" ? "ask" : "deny");
 const EVERYONE = "";
 
 /**
- * What teammates may do with this machine's agent: ask questions, delegate isolated tasks, or take
- * the agent over inside projects named here. Hidden when this environment has no Hub org.
+ * Which teammates may send tasks to this machine. A task runs supervised: their agent asks here
+ * before commands and file changes. Hidden when this environment has no Hub org.
  */
 export function HubPolicySettings({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const gt = useGT();
@@ -40,18 +39,16 @@ export function HubPolicySettings({ environmentId }: { readonly environmentId: E
   const canSet = useAtomValue(hubOffersEnvironment.setPolicy.permissionAtom(environmentId));
   const setPolicy = useAtomCommand(hubOffersEnvironment.setPolicy);
   const [peer, setPeer] = useState(EVERYONE);
-  const [qa, setQa] = useState(false);
   const [delegation, setDelegation] = useState<Grant>("deny");
-  const [control, setControl] = useState<Grant>("deny");
-  const [projects, setProjects] = useState("");
   const [busy, setBusy] = useState(false);
   if (!policies.data?.configured) return null;
 
   const grantItems = [
     { value: "deny", label: gt("Never") },
-    { value: "ask", label: gt("Ask me each time") },
-    { value: "auto", label: gt("Automatically") },
+    { value: "ask", label: gt("Yes, supervised") },
   ];
+  const grantLabel = (grant: unknown) =>
+    grantItems.find((item) => item.value === asGrant(grant))?.label ?? "";
   const peerItems = [
     { value: EVERYONE, label: gt("Everyone else") },
     ...(members.data?.members ?? []).map((member) => ({
@@ -59,29 +56,16 @@ export function HubPolicySettings({ environmentId }: { readonly environmentId: E
       label: member.name ?? member.login,
     })),
   ];
-  const projectList = projects
-    .split(",")
-    .map((name) => name.trim())
-    .filter(Boolean);
   const load = (policy: HubPolicy) => {
     setPeer(policy.peer ?? EVERYONE);
-    setQa(policy.qa);
-    setDelegation(policy.delegation);
-    setControl(policy.control);
-    setProjects(policy.controlProjects.join(", "));
+    setDelegation(asGrant(policy.delegation));
   };
 
   const save = async () => {
     setBusy(true);
     const result = await setPolicy({
       environmentId,
-      input: {
-        ...(peer === EVERYONE ? {} : { peer }),
-        qa,
-        delegation,
-        control,
-        controlProjects: projectList,
-      },
+      input: { ...(peer === EVERYONE ? {} : { peer }), delegation },
     });
     setBusy(false);
     if (result._tag !== "Success" && !isAtomCommandInterrupted(result)) {
@@ -107,12 +91,7 @@ export function HubPolicySettings({ environmentId }: { readonly environmentId: E
                 {policy.peer ?? gt("Everyone else")}
               </span>
               {" · "}
-              {gt("Tasks: {delegation} · Control: {control}", {
-                delegation:
-                  grantItems.find((item) => item.value === policy.delegation)?.label ?? "",
-                control: grantItems.find((item) => item.value === policy.control)?.label ?? "",
-              })}
-              {policy.controlProjects.length > 0 ? ` · ${policy.controlProjects.join(", ")}` : ""}
+              {gt("Tasks: {delegation}", { delegation: grantLabel(policy.delegation) })}
             </p>
             <Button size="xs" variant="outline" onClick={() => load(policy)}>
               {gt("Edit")}
@@ -137,78 +116,40 @@ export function HubPolicySettings({ environmentId }: { readonly environmentId: E
             ))}
           </SelectPopup>
         </Select>
-        <label className="flex items-center gap-2 text-xs">
-          <Checkbox checked={qa} onCheckedChange={(checked) => setQa(checked === true)} />
-          {gt("They may ask my agent questions")}
-        </label>
-        <GrantSelect
-          label={gt("They may delegate tasks")}
-          value={delegation}
-          items={grantItems}
-          onChange={setDelegation}
-        />
-        <GrantSelect
-          label={gt("They may take over my agent")}
-          value={control}
-          items={grantItems}
-          onChange={setControl}
-        />
-        {control !== "deny" ? (
-          <>
-            <Input
-              size="sm"
-              value={projects}
-              onChange={(event) => setProjects(event.target.value)}
-              placeholder={gt("Projects they may work in, comma separated")}
-              aria-label={gt("Projects they may work in")}
-            />
-            <p className="text-xs text-muted-foreground">
-              {gt(
-                "Their agent works in your own checkout of these projects and keeps going while your screen is locked. Each project must also be listed in SL_HUB_CONTROL_PROJECTS on this machine.",
-              )}
-            </p>
-          </>
-        ) : null}
-        <div className="flex justify-end">
-          <Button
-            size="xs"
-            disabled={busy || !canSet || (control !== "deny" && projectList.length === 0)}
-            onClick={() => void save()}
+        <div className="flex items-center justify-between gap-3 text-xs">
+          <span>{gt("They may send tasks to this machine")}</span>
+          <Select
+            items={grantItems}
+            value={delegation}
+            onValueChange={(next) => setDelegation(asGrant(next))}
           >
+            <SelectTrigger
+              size="xs"
+              className="w-44"
+              aria-label={gt("They may send tasks to this machine")}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectPopup alignItemWithTrigger={false}>
+              {grantItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {gt(
+            "Their agent works in a new worktree here and asks you before commands and file changes.",
+          )}
+        </p>
+        <div className="flex justify-end">
+          <Button size="xs" disabled={busy || !canSet} onClick={() => void save()}>
             {gt("Save rule")}
           </Button>
         </div>
       </div>
     </SettingsSection>
-  );
-}
-
-function GrantSelect({
-  label,
-  value,
-  items,
-  onChange,
-}: {
-  readonly label: string;
-  readonly value: Grant;
-  readonly items: ReadonlyArray<{ value: string; label: string }>;
-  readonly onChange: (value: Grant) => void;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3 text-xs">
-      <span>{label}</span>
-      <Select items={items} value={value} onValueChange={(next) => onChange(asGrant(next))}>
-        <SelectTrigger size="xs" className="w-44" aria-label={label}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectPopup alignItemWithTrigger={false}>
-          {items.map((item) => (
-            <SelectItem key={item.value} value={item.value}>
-              {item.label}
-            </SelectItem>
-          ))}
-        </SelectPopup>
-      </Select>
-    </div>
   );
 }

@@ -1,6 +1,6 @@
 import type { Db } from "./db.ts";
 import type { Relay } from "./relay.ts";
-import { fail, json } from "./tasks.ts";
+import { fail, json } from "./links.ts";
 
 const MAX_DIRS = 500;
 // A declared area outweighs any commit history, so what people say they own comes first.

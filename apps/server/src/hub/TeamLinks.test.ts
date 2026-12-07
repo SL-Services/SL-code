@@ -17,7 +17,6 @@ const hubConfig = {
   org: "acme",
   project: "",
   repos: {},
-  controlProjects: [],
 };
 
 function setup(

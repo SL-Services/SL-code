@@ -12,7 +12,7 @@
   <a href="./docs/README.md">Docs</a>
 </p>
 
-SL Code lance les agents de code sur votre machine, dans une interface unique, et y ajoute ce qui manque à une équipe : un contexte partagé, un Hub central, la délégation de tâches entre collègues et la revue automatique des pull requests.
+SL Code lance les agents de code sur votre machine, dans une interface unique, et y ajoute ce qui manque à une équipe : un contexte partagé, un Hub central, l'envoi de tâches à un collègue et la revue automatique des pull requests.
 
 Projet non officiel : il n'est ni affilié ni approuvé par T3 Tools, Inc. (voir [Marques et forks](#marques-et-forks)).
 
@@ -21,7 +21,7 @@ Projet non officiel : il n'est ni affilié ni approuvé par T3 Tools, Inc. (voir
 - **Abonnement Claude Code.** Le fournisseur pilote votre `claude` déjà connecté, sans clé d'API : les variables `ANTHROPIC_API_KEY` et `ANTHROPIC_AUTH_TOKEN` sont neutralisées pour le processus.
 - **Double contexte.** Un contexte **partagé** versionné dans le dépôt (`.t3/context/shared`) et un contexte **personnel** propre à chacun (`~/.t3/context/<projet>`), assemblés et injectés dans chaque session. Le contexte personnel n'est jamais transmis aux tâches déléguées par un collègue.
 - **Hub d'équipe.** Connexion avec l'organisation GitHub, membres et rôles, projets, politiques et skills (`SKILL.md`) synchronisés vers `~/.claude/skills/`. Voir [apps/hub](./apps/hub/README.md).
-- **Q&A et délégation.** Un membre interroge l'agent d'un collègue ou lui délègue une tâche via le relais WebSocket du Hub. Le panneau latéral (« Déléguer à un collègue ») envoie la tâche ou la question et suit son état, sa sortie en direct, sa réponse et sa branche. Le destinataire accepte ou refuse (Réglages > Environnements, carte « Demandes d'équipe », et notification), ou laisse la politique de l'organisation répondre. La tâche s'exécute dans un worktree git isolé `agent-task/<id>`.
+- **Tâches entre collègues.** Dans le composeur, le menu « Exécuter sur » liste les collègues en ligne. La tâche part chez eux par un lien T3 que le Hub met en place, dans un nouveau worktree, en mode supervisé : leur agent leur demande avant chaque commande ou modification. On la suit comme un fil, en lecture seule ; le panneau latéral garde la liste des tâches envoyées. Chacun choisit qui peut lui envoyer des tâches (Réglages > Environnements, « Accès des collègues »).
 - **Routage par expertise.** Chaque nœud rapporte les dossiers sur lesquels son utilisateur a commité ; le Hub propose le bon interlocuteur pour un chemin donné.
 - **Revue de PR/MR automatique.** Un webhook GitHub ou GitLab déclenche la revue par l'agent d'un membre, qui publie son avis sur la PR.
 - **Alerte de mise à jour amont.** Au lancement, l'application signale quand une nouvelle version de T3 Code est publiée.
@@ -43,13 +43,13 @@ SL Code a besoin d'un agent installé et connecté, par exemple [Claude Code](ht
 
 Lancez le Hub ([apps/hub](./apps/hub/README.md)), puis démarrez le serveur local avec :
 
-| Variable         | Rôle                                                           |
-| ---------------- | -------------------------------------------------------------- |
-| `SL_HUB_URL`     | URL du Hub                                                     |
-| `SL_HUB_TOKEN`   | jeton de session du membre                                     |
-| `SL_HUB_ORG`     | organisation (skills, rapport d'expertise)                     |
-| `SL_HUB_PROJECT` | projet dont les skills sont aussi synchronisés (optionnel)     |
-| `SL_HUB_REPOS`   | JSON `{"projet": "/chemin/du/checkout"}` pour tâches et revues |
+| Variable         | Rôle                                                       |
+| ---------------- | ---------------------------------------------------------- |
+| `SL_HUB_URL`     | URL du Hub                                                 |
+| `SL_HUB_TOKEN`   | jeton de session du membre                                 |
+| `SL_HUB_ORG`     | organisation (skills, rapport d'expertise)                 |
+| `SL_HUB_PROJECT` | projet dont les skills sont aussi synchronisés (optionnel) |
+| `SL_HUB_REPOS`   | JSON `{"projet": "/chemin/du/checkout"}` pour les revues   |
 
 ## Publier une version
 

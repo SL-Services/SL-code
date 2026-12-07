@@ -19,26 +19,17 @@ import {
 } from "./mcpApps.ts";
 import { VaultEntryInput, VaultError, VaultListResult, VaultRevealResult } from "./vault.ts";
 import {
-  DiscordConfigInput,
   HubConfigInput,
   HubStatus,
-  DiscordStatus,
-  HubHistoryResult,
   HubMembersResult,
   HubPoliciesResult,
   HubPolicyInput,
-  HubTaskCancelInput,
   HubSkillPublishInput,
   HubSkillsResult,
   HubMemberLinkInput,
   HubMemberLaunchInput,
   HubMemberLaunchResult,
   HubOfferError,
-  HubOfferRespondInput,
-  HubOffersListResult,
-  HubSentTask,
-  HubSentTasksResult,
-  HubTaskCreateInput,
 } from "./hubOffers.ts";
 import {
   PeerLink,
@@ -630,23 +621,14 @@ export const WS_METHODS = {
   serverGetStorageCleanupReport: "server.getStorageCleanupReport",
   serverGetDatabaseStorage: "server.getDatabaseStorage",
   serverReclaimDatabaseSpace: "server.reclaimDatabaseSpace",
-  hubOffersList: "hubOffers.list",
-  hubOffersRespond: "hubOffers.respond",
   hubMembersList: "hubMembers.list",
   hubMembersLink: "hubMembers.link",
   hubMembersLaunch: "hubMembers.launch",
-  hubTasksList: "hubTasks.list",
-  hubTasksCreate: "hubTasks.create",
   hubPolicyList: "hubPolicy.list",
   hubPolicySet: "hubPolicy.set",
-  hubTasksHistory: "hubTasks.history",
-  hubTasksCancel: "hubTasks.cancel",
   hubConfigGet: "hubConfig.get",
   hubConfigSet: "hubConfig.set",
   hubConfigClear: "hubConfig.clear",
-  discordGet: "discord.get",
-  discordSet: "discord.set",
-  discordClear: "discord.clear",
   vaultList: "vault.list",
   vaultReveal: "vault.reveal",
   vaultDelete: "vault.delete",
@@ -1032,18 +1014,6 @@ const WsServerReclaimDatabaseSpaceRpc = Rpc.make(WS_METHODS.serverReclaimDatabas
   error: Schema.Union([DatabaseReclaimError, EnvironmentAuthorizationError]),
 });
 
-const WsHubOffersListRpc = Rpc.make(WS_METHODS.hubOffersList, {
-  payload: Schema.Struct({}),
-  success: HubOffersListResult,
-  error: EnvironmentAuthorizationError,
-});
-
-const WsHubOffersRespondRpc = Rpc.make(WS_METHODS.hubOffersRespond, {
-  payload: HubOfferRespondInput,
-  success: Schema.Struct({ status: Schema.Literals(["accepted", "refused"]) }),
-  error: Schema.Union([HubOfferError, EnvironmentAuthorizationError]),
-});
-
 const WsHubMembersListRpc = Rpc.make(WS_METHODS.hubMembersList, {
   payload: Schema.Struct({}),
   success: HubMembersResult,
@@ -1062,18 +1032,6 @@ const WsHubMembersLaunchRpc = Rpc.make(WS_METHODS.hubMembersLaunch, {
   error: Schema.Union([HubOfferError, EnvironmentAuthorizationError]),
 });
 
-const WsHubTasksListRpc = Rpc.make(WS_METHODS.hubTasksList, {
-  payload: Schema.Struct({}),
-  success: HubSentTasksResult,
-  error: EnvironmentAuthorizationError,
-});
-
-const WsHubTasksCreateRpc = Rpc.make(WS_METHODS.hubTasksCreate, {
-  payload: HubTaskCreateInput,
-  success: HubSentTask,
-  error: Schema.Union([HubOfferError, EnvironmentAuthorizationError]),
-});
-
 const WsHubPolicyListRpc = Rpc.make(WS_METHODS.hubPolicyList, {
   payload: Schema.Struct({}),
   success: HubPoliciesResult,
@@ -1082,18 +1040,6 @@ const WsHubPolicyListRpc = Rpc.make(WS_METHODS.hubPolicyList, {
 
 const WsHubPolicySetRpc = Rpc.make(WS_METHODS.hubPolicySet, {
   payload: HubPolicyInput,
-  success: Schema.Struct({}),
-  error: Schema.Union([HubOfferError, EnvironmentAuthorizationError]),
-});
-
-const WsHubTasksHistoryRpc = Rpc.make(WS_METHODS.hubTasksHistory, {
-  payload: Schema.Struct({}),
-  success: HubHistoryResult,
-  error: Schema.Union([HubOfferError, EnvironmentAuthorizationError]),
-});
-
-const WsHubTasksCancelRpc = Rpc.make(WS_METHODS.hubTasksCancel, {
-  payload: HubTaskCancelInput,
   success: Schema.Struct({}),
   error: Schema.Union([HubOfferError, EnvironmentAuthorizationError]),
 });
@@ -1111,24 +1057,6 @@ const WsHubConfigSetRpc = Rpc.make(WS_METHODS.hubConfigSet, {
 });
 
 const WsHubConfigClearRpc = Rpc.make(WS_METHODS.hubConfigClear, {
-  payload: Schema.Struct({}),
-  success: Schema.Struct({}),
-  error: Schema.Union([HubOfferError, EnvironmentAuthorizationError]),
-});
-
-const WsDiscordGetRpc = Rpc.make(WS_METHODS.discordGet, {
-  payload: Schema.Struct({}),
-  success: DiscordStatus,
-  error: EnvironmentAuthorizationError,
-});
-
-const WsDiscordSetRpc = Rpc.make(WS_METHODS.discordSet, {
-  payload: DiscordConfigInput,
-  success: Schema.Struct({}),
-  error: Schema.Union([HubOfferError, EnvironmentAuthorizationError]),
-});
-
-const WsDiscordClearRpc = Rpc.make(WS_METHODS.discordClear, {
   payload: Schema.Struct({}),
   success: Schema.Struct({}),
   error: Schema.Union([HubOfferError, EnvironmentAuthorizationError]),
@@ -2737,23 +2665,14 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerGetSettingsRpc,
   WsServerReclaimDatabaseSpaceRpc,
   WsServerUpdateSettingsRpc,
-  WsHubOffersListRpc,
-  WsHubOffersRespondRpc,
   WsHubMembersListRpc,
-  WsHubTasksListRpc,
-  WsHubTasksCreateRpc,
   WsHubPolicyListRpc,
   WsHubPolicySetRpc,
-  WsHubTasksHistoryRpc,
-  WsHubTasksCancelRpc,
   WsHubMembersLinkRpc,
   WsHubMembersLaunchRpc,
   WsHubConfigGetRpc,
   WsHubConfigSetRpc,
   WsHubConfigClearRpc,
-  WsDiscordGetRpc,
-  WsDiscordSetRpc,
-  WsDiscordClearRpc,
   WsVaultListRpc,
   WsVaultRevealRpc,
   WsVaultDeleteRpc,
