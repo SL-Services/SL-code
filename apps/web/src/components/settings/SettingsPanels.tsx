@@ -622,7 +622,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? [gt`Screen reader window title`]
       : []),
     ...(settings.composerUsageBarsVisible !== DEFAULT_UNIFIED_SETTINGS.composerUsageBarsVisible
-      ? [gt("Usage and context bars")]
+      ? [gt`Usage and context bars`]
       : []),
     ...(settings.responseStreamingMode !== DEFAULT_UNIFIED_SETTINGS.responseStreamingMode
       ? [gt`Response streaming`]
@@ -1481,7 +1481,7 @@ export function ChatSettingsPanel() {
         <ToolCallVisibilityRow />
       </SettingsSection>
 
-      <SettingsSection id="composer" title={gt("Composer")}>
+      <SettingsSection id="composer" title={gt`Composer`}>
         <ComposerUsageBarsRow />
       </SettingsSection>
 
@@ -1617,13 +1617,11 @@ function ComposerUsageBarsRow() {
   return (
     <SettingsRow
       {...setting("composer-usage-bars")}
-      description={gt(
-        "Show how full the context window is, and how much of your session and weekly limits is left, above the composer.",
-      )}
+      description={gt`Show how full the context window is, and how much of your session and weekly limits is left, above the composer.`}
       resetAction={
         settings.composerUsageBarsVisible !== DEFAULT_UNIFIED_SETTINGS.composerUsageBarsVisible ? (
           <SettingResetButton
-            ariaLabel={gt("Reset usage and context bars to default")}
+            ariaLabel={gt`Reset usage and context bars to default`}
             onClick={() =>
               updateSettings({
                 composerUsageBarsVisible: DEFAULT_UNIFIED_SETTINGS.composerUsageBarsVisible,
@@ -1636,7 +1634,7 @@ function ComposerUsageBarsRow() {
         <Switch
           checked={settings.composerUsageBarsVisible}
           onCheckedChange={(checked) => updateSettings({ composerUsageBarsVisible: checked })}
-          aria-label={gt("Usage and context bars")}
+          aria-label={gt`Usage and context bars`}
         />
       }
     />

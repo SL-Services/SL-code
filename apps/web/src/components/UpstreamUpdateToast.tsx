@@ -50,13 +50,11 @@ export function UpstreamUpdateToast() {
       toastManager.add({
         ...stackedThreadToast({
           type: "info",
-          title: gt("T3 Code {version} is available upstream", { version: release.tag }),
-          description: gt(
-            "Merge upstream/main into your fork, then push a new tag to publish the update.",
-          ),
+          title: gt`T3 Code ${{ version: release.tag }} is available upstream`,
+          description: gt`Merge upstream/main into your fork, then push a new tag to publish the update.`,
           timeout: 0,
           actionProps: {
-            children: gt("View release"),
+            children: gt`View release`,
             onClick: () => void readLocalApi()?.shell.openExternal(release.url),
           },
         }),

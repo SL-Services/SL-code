@@ -48,22 +48,20 @@ export function HubTeammatesSettings({ environmentId }: { readonly environmentId
       setLinked((logins) => new Set(logins).add(login));
       registry.refresh(peerLinkEnvironment.list({ environmentId, input: {} }));
       registry.refresh(peerLinkEnvironment.names({ environmentId, input: {} }));
-      toastManager.add({ type: "success", title: gt("Linked to {name}", { name }) });
+      toastManager.add({ type: "success", title: gt`Linked to ${{ name }}` });
     } else if (!isAtomCommandInterrupted(result)) {
       toastManager.add({
         type: "error",
-        title: gt("Could not link to {name}", { name }),
+        title: gt`Could not link to ${{ name }}`,
         description: failureDetail(squashAtomCommandFailure(result)),
       });
     }
   };
 
   return (
-    <SettingsSection title={gt("Teammates")}>
+    <SettingsSection title={gt`Teammates`}>
       <p className={`${ITEM_ROW_CLASSNAME} text-xs text-muted-foreground`}>
-        {gt(
-          "Link a teammate's machine so your agents can hand it tasks. They approve each action.",
-        )}
+        {gt`Link a teammate's machine so your agents can hand it tasks. They approve each action.`}
       </p>
       {teammates.map((member) => {
         const name = member.name ?? member.login;
@@ -76,9 +74,7 @@ export function HubTeammatesSettings({ environmentId }: { readonly environmentId
               <span className="font-medium">{name}</span>
               <span className="text-muted-foreground">
                 {" · "}
-                {member.online
-                  ? gt("Online", { $context: "teammate presence" })
-                  : gt("Offline", { $context: "teammate presence" })}
+                {member.online ? gt`Online` : gt`Offline`}
               </span>
             </p>
             <Button
@@ -87,9 +83,7 @@ export function HubTeammatesSettings({ environmentId }: { readonly environmentId
               disabled={!canLink || !member.online || busy !== null || linked.has(member.login)}
               onClick={() => void link(member.login, name)}
             >
-              {linked.has(member.login)
-                ? gt("Linked", { $context: "a teammate's machine, after linking" })
-                : gt("Link", { $context: "verb, links to a teammate's machine" })}
+              {linked.has(member.login) ? gt`Linked` : gt`Link`}
             </Button>
           </div>
         );

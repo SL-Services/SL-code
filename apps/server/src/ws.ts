@@ -4840,8 +4840,13 @@ export const layer = Layer.unwrap(
                   reviewGuides,
                 ),
               ),
-              Layer.provide(Layer.succeed(HubOffers.HubOffers, hubOffers)),
-              Layer.provide(Layer.succeed(TeamLinks.TeamLinks, teamLinks)),
+              // One step for both: `.pipe` is only typed up to 20 steps.
+              Layer.provide(
+                Layer.merge(
+                  Layer.succeed(HubOffers.HubOffers, hubOffers),
+                  Layer.succeed(TeamLinks.TeamLinks, teamLinks),
+                ),
+              ),
               Layer.provide(Layer.succeed(PeerLinks.PeerLinks, peerLinks)),
               Layer.provide(Layer.succeed(PeerLinkRequests.PeerLinkRequests, peerLinkRequests)),
               Layer.provide(Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay)),

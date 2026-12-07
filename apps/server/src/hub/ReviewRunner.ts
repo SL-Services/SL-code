@@ -105,10 +105,10 @@ export function toSubmission(input: {
   const comments: Array<PullRequestReviewCommentDraft> = [];
   const unanchored: Array<string> = [];
   for (const finding of input.review.findings) {
-    const position = reviewPositionInPatch(input.patch, finding.path, finding.line, "new");
+    const located = reviewPositionInPatch(input.patch, finding.path, finding.line, "new");
     const body = finding.severity === "blocking" ? `**Blocking:** ${finding.body}` : finding.body;
-    if (position === null) unanchored.push(`- \`${finding.path}:${finding.line}\` ${body}`);
-    else comments.push({ path: finding.path, position, body });
+    if (located === null) unanchored.push(`- \`${finding.path}:${finding.line}\` ${body}`);
+    else comments.push({ path: finding.path, ...located, body });
   }
   const blocking = input.review.findings.some((f) => f.severity === "blocking");
   const verdict: PullRequestReviewVerdict = blocking
