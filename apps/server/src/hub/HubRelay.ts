@@ -11,6 +11,7 @@ import { HubOffer } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { collectExpertise } from "../context/ExpertIndex.ts";
 import { type HubConfig, HubOffers } from "./HubOffers.ts";
+import { TeamLinks } from "./TeamLinks.ts";
 import { ProjectService } from "../project/ProjectService.ts";
 import { PullRequestService } from "../pullRequest/PullRequestService.ts";
 import { reviewPullRequest, type ReviewRequest } from "./ReviewRunner.ts";
@@ -37,6 +38,7 @@ export const layerHubRelay = Layer.effectDiscard(
     const http = yield* HttpClient.HttpClient;
     const outer = yield* Scope.Scope;
     const offers = yield* HubOffers;
+    const teamLinks = yield* TeamLinks;
     const projects = yield* ProjectService;
     const pullRequests = yield* PullRequestService;
 
@@ -228,6 +230,8 @@ export const layerHubRelay = Layer.effectDiscard(
                 yield* offers.updateSent(frame.payload.taskId, frame.payload);
               } else if (frame.event === "task.chunk") {
                 yield* offers.appendSentOutput(frame.payload.taskId, frame.payload.chunk);
+              } else if (frame.event === "link.request") {
+                yield* teamLinks.answer(frame.payload).pipe(Effect.forkIn(scope));
               } else if (frame.event === "task.offered") {
                 yield* offers.add({
                   taskId: frame.payload.taskId,

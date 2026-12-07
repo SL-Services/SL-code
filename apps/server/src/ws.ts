@@ -14,6 +14,7 @@ import { listAgentTools } from "./mcp/resolveAgentTools.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
 import * as PeerClientPairing from "./peer/PeerClientPairing.ts";
 import * as HubOffers from "./hub/HubOffers.ts";
+import * as TeamLinks from "./hub/TeamLinks.ts";
 import * as PeerLinkRequests from "./peer/PeerLinkRequests.ts";
 import * as PeerLinks from "./peer/PeerLinks.ts";
 import * as PeerThreadRelay from "./peer/PeerThreadRelay.ts";
@@ -1599,6 +1600,7 @@ export const layerWsRpc = (
       const hostEnvironment = yield* HostProcess.Environment;
       const secretResolver = yield* SecretResolver.SecretResolver;
       const hubOffers = yield* HubOffers.HubOffers;
+      const teamLinks = yield* TeamLinks.TeamLinks;
       const peerLinks = yield* PeerLinks.PeerLinks;
       const peerLinkRequests = yield* PeerLinkRequests.PeerLinkRequests;
       const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
@@ -2851,6 +2853,7 @@ export const layerWsRpc = (
         [WS_METHODS.serverReclaimDatabaseSpace]: () => databaseStorage.requestReclaim,
         [WS_METHODS.hubOffersList]: (_input) => hubOffers.list,
         [WS_METHODS.hubMembersList]: (_input) => hubOffers.members,
+        [WS_METHODS.hubMembersLink]: ({ login }) => teamLinks.link(login),
         [WS_METHODS.hubTasksList]: (_input) => hubOffers.listSent,
         [WS_METHODS.hubTasksCreate]: (input) => hubOffers.create(input),
         [WS_METHODS.hubPolicyList]: (_input) => hubOffers.policies,
@@ -3922,6 +3925,7 @@ export const layer = Layer.unwrap(
     const issueTrackers = yield* IssueTrackerConnections.IssueTrackerConnections;
     const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
     const hubOffers = yield* HubOffers.HubOffers;
+    const teamLinks = yield* TeamLinks.TeamLinks;
     const peerLinks = yield* PeerLinks.PeerLinks;
     const peerLinkRequests = yield* PeerLinkRequests.PeerLinkRequests;
     const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
@@ -4031,6 +4035,7 @@ export const layer = Layer.unwrap(
                 ),
               ),
               Layer.provide(Layer.succeed(HubOffers.HubOffers, hubOffers)),
+              Layer.provide(Layer.succeed(TeamLinks.TeamLinks, teamLinks)),
               Layer.provide(Layer.succeed(PeerLinks.PeerLinks, peerLinks)),
               Layer.provide(Layer.succeed(PeerLinkRequests.PeerLinkRequests, peerLinkRequests)),
               Layer.provide(Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay)),

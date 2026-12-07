@@ -10,7 +10,8 @@
           "nodeBuiltinImport": "off",
           "globalFetch": "off",
           "globalDate": "off",
-          "globalConsole": "off"
+          "globalConsole": "off",
+          "globalTimers": "off"
         }
       }
     ]

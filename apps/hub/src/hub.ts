@@ -35,9 +35,14 @@ export function createHub(deps: {
   readonly github: GithubApi;
   readonly relay: Relay;
   readonly now?: () => Date;
+  readonly linkTimeoutMs?: number;
 }) {
   const { db, github, relay } = deps;
-  const tasks = createTasks({ db, relay });
+  const tasks = createTasks({
+    db,
+    relay,
+    ...(deps.linkTimeoutMs === undefined ? {} : { linkTimeoutMs: deps.linkTimeoutMs }),
+  });
   const webhooks = createWebhooks({ db, relay });
   const experts = createExperts({ db, relay });
   const now = deps.now ?? (() => new Date());
@@ -203,6 +208,15 @@ export function createHub(deps: {
 
     if (method === "GET" && path === "/v1/tasks/pending") return tasks.pending(me);
 
+    const linkAnswer = /^\/v1\/links\/([0-9a-f-]{36})$/.exec(path);
+    if (method === "POST" && linkAnswer !== null) {
+      return tasks.answerLink(
+        me,
+        linkAnswer[1]!,
+        (await req.json().catch(() => ({}))) as Record<string, any>,
+      );
+    }
+
     const taskRoute = /^\/v1\/tasks\/([0-9a-f-]{36})(\/respond|\/progress|\/cancel)?$/.exec(path);
     if (taskRoute !== null) {
       const id = taskRoute[1]!;
@@ -239,6 +253,13 @@ export function createHub(deps: {
       );
     }
     if (method === "GET" && rest === "/policy") return tasks.policies(me, membership.id);
+    if (method === "POST" && rest === "/links") {
+      return tasks.requestLink(
+        me,
+        membership.id,
+        (await req.json().catch(() => ({}))) as Record<string, any>,
+      );
+    }
     if (method === "GET" && rest === "/tasks") return tasks.history(me, membership.id);
     if (method === "POST" && rest === "/tasks") {
       return tasks.create(
@@ -267,7 +288,11 @@ export function createHub(deps: {
         )
       ).rows;
       return json(200, {
-        members: rows.map(({ id, ...member }) => ({ ...member, online: relay.isOnline(id) })),
+        members: rows.map(({ id, ...member }) => ({
+          ...member,
+          online: relay.isOnline(id),
+          self: id === me.id,
+        })),
       });
     }
 

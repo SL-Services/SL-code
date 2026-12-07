@@ -54,6 +54,7 @@ import { HubOffersSettings } from "./HubOffersSettings";
 import { DiscordSettings } from "./DiscordSettings";
 import { HubConnectionSettings } from "./HubConnectionSettings";
 import { HubPolicySettings } from "./HubPolicySettings";
+import { HubTeammatesSettings } from "./HubTeammatesSettings";
 import { LinkedEnvironmentsSettings } from "./LinkedEnvironmentsSettings";
 import { addEnvironmentPrefillAtom } from "~/state/linkedThreadView";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
@@ -1950,6 +1951,12 @@ function ConnectionsSettingsContent({
       ))}
       {hubOfferHosts.slice(0, 1).map((environment) => (
         <DiscordSettings
+          key={environment.environmentId}
+          environmentId={environment.environmentId}
+        />
+      ))}
+      {hubOfferHosts.map((environment) => (
+        <HubTeammatesSettings
           key={environment.environmentId}
           environmentId={environment.environmentId}
         />
