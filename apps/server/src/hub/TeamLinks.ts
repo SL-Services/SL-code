@@ -1,8 +1,8 @@
 import {
   type EnvironmentId,
+  type HubMemberLaunchResult,
   HubOfferError,
   type PeerLink,
-  type ThreadId,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -43,10 +43,7 @@ export class TeamLinks extends Context.Service<
       readonly project: string;
       readonly prompt: string;
       readonly baseBranch?: string | undefined;
-    }) => Effect.Effect<
-      { readonly environmentId: EnvironmentId; readonly threadId: ThreadId },
-      HubOfferError
-    >;
+    }) => Effect.Effect<HubMemberLaunchResult, HubOfferError>;
     /** Mints a capped link code for a teammate's request and hands it to the Hub, or says why not. */
     readonly answer: (request: {
       readonly requestId: string;
@@ -184,7 +181,7 @@ export const layer = Layer.effect(
                 }),
           },
         );
-        return { environmentId, threadId: launched.threadId };
+        return { environmentId, threadId: launched.threadId, title };
       }),
 
       answer: Effect.fn("TeamLinks.answer")(

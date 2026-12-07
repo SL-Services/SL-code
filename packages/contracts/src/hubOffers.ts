@@ -72,6 +72,7 @@ export type HubMemberLaunchInput = typeof HubMemberLaunchInput.Type;
 export const HubMemberLaunchResult = Schema.Struct({
   environmentId: EnvironmentId,
   threadId: ThreadId,
+  title: Schema.String,
 });
 export type HubMemberLaunchResult = typeof HubMemberLaunchResult.Type;
 

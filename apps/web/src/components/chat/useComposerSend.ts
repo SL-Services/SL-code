@@ -67,7 +67,7 @@ import { type ChatMessage, DEFAULT_INTERACTION_MODE } from "../../types";
 import { recordPromptSent } from "../GitHubStarPrompt";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { hubOffersEnvironment } from "../../state/hubOffers";
-import { draftTeammateAtom } from "../../state/teammates";
+import { draftTeammateAtom, rememberSentTask } from "../../state/teammates";
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { newMessageId, newThreadId } from "~/lib/utils";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
@@ -471,6 +471,15 @@ export function useComposerSend(input: ComposerSendInput) {
       );
       return;
     }
+    rememberSentTask({
+      via: environmentId,
+      environmentId: result.value.environmentId,
+      threadId: result.value.threadId,
+      title: result.value.title,
+      login,
+    });
+    // The next draft runs here again, so a later task never goes to the teammate by surprise.
+    if (draftId !== null) appAtomRegistry.set(draftTeammateAtom(draftId), null);
     setComposerDraftPrompt(composerDraftTarget, "");
     promptRef.current = "";
     composerRef.current?.resetCursorState();
