@@ -66,6 +66,8 @@ import {
 import { type ChatMessage, DEFAULT_INTERACTION_MODE } from "../../types";
 import { recordPromptSent } from "../GitHubStarPrompt";
 import { stackedThreadToast, toastManager } from "../ui/toast";
+import { hubOffersEnvironment } from "../../state/hubOffers";
+import { draftTeammateAtom } from "../../state/teammates";
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { newMessageId, newThreadId } from "~/lib/utils";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
@@ -398,6 +400,9 @@ export function useComposerSend(input: ComposerSendInput) {
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
     reportFailure: false,
   });
+  const launchOnMember = useAtomCommand(hubOffersEnvironment.launchOnMember, {
+    reportFailure: false,
+  });
   const setComposerDraftPrompt = useComposerDraftStore((store) => store.setPrompt);
   const clearComposerDraftContent = useComposerDraftStore((store) => store.clearComposerContent);
   const sendToMultipleModels = useMultipleModelSend({
@@ -425,6 +430,59 @@ export function useComposerSend(input: ComposerSendInput) {
     pendingApprovalsRef.current = pendingApprovals;
     respondingRequestIdsRef.current = respondingRequestIds;
   }, [pendingApprovals, respondingRequestIds]);
+
+  // A task for a teammate starts on their machine, over the Hub's link, and opens there.
+  const sendToTeammate = async (login: string, prompt: string) => {
+    if (draftHasNonPromptContent(composerDraftTarget)) {
+      toastManager.add(
+        stackedThreadToast({
+          type: "warning",
+          title: m(msg("Only text goes to a teammate")),
+          description: m(msg("Remove attachments and context, then send again.")),
+        }),
+      );
+      return;
+    }
+    const text = prompt.trim();
+    if (text === "" || activeProject === null) return;
+    sendInFlightRef.current = true;
+    const result = await launchOnMember({
+      environmentId,
+      input: {
+        login,
+        project: activeProject.title,
+        prompt: text,
+        ...(activeThreadBranch ? { baseBranch: activeThreadBranch } : {}),
+      },
+    });
+    sendInFlightRef.current = false;
+    if (result._tag !== "Success") {
+      if (isAtomCommandInterrupted(result)) return;
+      const failure = squashAtomCommandFailure(result);
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: m(msg("Not sent to your teammate")),
+          description:
+            typeof failure === "object" && failure !== null && "detail" in failure
+              ? String(failure.detail)
+              : String(failure),
+        }),
+      );
+      return;
+    }
+    setComposerDraftPrompt(composerDraftTarget, "");
+    promptRef.current = "";
+    composerRef.current?.resetCursorState();
+    void navigate({
+      to: "/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId",
+      params: {
+        viaEnvironmentId: environmentId,
+        linkedEnvironmentId: result.value.environmentId,
+        linkedThreadId: result.value.threadId,
+      },
+    });
+  };
 
   const onSend = async (
     e?: { preventDefault: () => void },
@@ -520,6 +578,14 @@ export function useComposerSend(input: ComposerSendInput) {
           }),
         );
       }
+      return;
+    }
+    const teammate =
+      draftId === null || isServerThread ? null : appAtomRegistry.get(draftTeammateAtom(draftId));
+    if (teammate !== null) {
+      // An annotation or a send from a closed draft stays in the draft for the user to send.
+      if (detachedOverride || directAnnotation) notifyDirectAnnotationAttached();
+      else await sendToTeammate(teammate, promptAtSend);
       return;
     }
     if (needsLoadBalancing) {

@@ -7,6 +7,7 @@ import { HttpClient, HttpClientResponse } from "effect/http";
 import { EnvironmentAuth } from "../auth/EnvironmentAuth.ts";
 import { DirectEndpoints } from "../environment/DirectEndpoints.ts";
 import { LINKED_ENVIRONMENTS_OFF, PeerLinks } from "../peer/PeerLinks.ts";
+import { PeerMcpClient } from "../peer/PeerMcpClient.ts";
 import { HubOffers } from "./HubOffers.ts";
 import { TeamLinks, layer } from "./TeamLinks.ts";
 
@@ -19,8 +20,17 @@ const hubConfig = {
   controlProjects: [],
 };
 
-function setup(options: { hubStatus?: number; hubBody?: unknown; linksEnabled?: boolean } = {}) {
+function setup(
+  options: {
+    hubStatus?: number;
+    hubBody?: unknown;
+    linksEnabled?: boolean;
+    projects?: ReadonlyArray<{ id: string; title: string }>;
+  } = {},
+) {
   const requests: Array<{ url: string; auth: string | undefined; body: unknown }> = [];
+  const calls: Array<{ environmentId: string; tool: string; arguments: unknown; limits: unknown }> =
+    [];
   const linked: Array<unknown> = [];
   const minted: Array<unknown> = [];
   const client = HttpClient.make((request) =>
@@ -77,13 +87,34 @@ function setup(options: { hubStatus?: number; hubBody?: unknown; linksEnabled?: 
       }),
     ),
     Layer.provide(
+      Layer.mock(PeerMcpClient)({
+        call: (input) =>
+          Effect.sync(() => {
+            calls.push({
+              environmentId: input.environmentId,
+              tool: input.tool,
+              arguments: input.arguments,
+              limits: input.limits,
+            });
+            return (
+              input.tool === "t3_project_list"
+                ? {
+                    projects: options.projects ?? [{ id: "p-web", title: "web" }],
+                    nextCursor: null,
+                  }
+                : { threadId: "t-1", projectId: "p-web", runId: "r-1" }
+            ) as never;
+          }),
+      }),
+    ),
+    Layer.provide(
       Layer.mock(DirectEndpoints)({
         resolveAvailable: () =>
           Effect.succeed([{ kind: "tailnet" as const, httpBaseUrl: "http://bob.tail:3773" }]),
       }),
     ),
   );
-  return { requests, linked, minted, testLayer };
+  return { requests, linked, minted, calls, testLayer };
 }
 
 describe("TeamLinks", () => {
@@ -147,6 +178,53 @@ describe("TeamLinks", () => {
         detail: "recipient does not accept teammates' agents",
       });
       expect(linked).toEqual([]);
+    }).pipe(Effect.provide(testLayer));
+  });
+
+  it.effect("starts the task in the teammate's project, supervised, on a fresh worktree", () => {
+    const { calls, testLayer } = setup({
+      hubBody: { urls: ["http://bob.tail:3773"], code: "LINK-CODE" },
+    });
+    return Effect.gen(function* () {
+      const started = yield* (yield* TeamLinks).launch({
+        login: "bob",
+        project: "Web",
+        prompt: "Fix the login bug\nIt fails on Safari.",
+        baseBranch: "main",
+      });
+      expect(started).toEqual({ environmentId: "env-bob", threadId: "t-1" });
+      const supervised = { runtimeMode: "approval-required", interactionMode: "default" };
+      expect(calls.map(({ tool, limits }) => [tool, limits])).toEqual([
+        ["t3_project_list", supervised],
+        ["t3_thread_launch", supervised],
+      ]);
+      expect(calls[1]).toMatchObject({
+        environmentId: "env-bob",
+        arguments: {
+          projectId: "p-web",
+          title: "Fix the login bug",
+          message: "Fix the login bug\nIt fails on Safari.",
+          runtimeMode: "approval-required",
+          workspaceStrategy: { type: "worktree", baseRef: "origin/main", startFromOrigin: true },
+        },
+      });
+    }).pipe(Effect.provide(testLayer));
+  });
+
+  it.effect("says when the teammate has no project by that name", () => {
+    const { calls, testLayer } = setup({
+      hubBody: { urls: ["http://bob.tail:3773"], code: "LINK-CODE" },
+      projects: [{ id: "p-api", title: "api" }],
+    });
+    return Effect.gen(function* () {
+      const failure = yield* (yield* TeamLinks)
+        .launch({ login: "bob", project: "web", prompt: "Fix it" })
+        .pipe(Effect.flip);
+      expect(failure).toMatchObject({
+        reason: "launch_failed",
+        detail: "bob has no project named web.",
+      });
+      expect(calls.map(({ tool }) => tool)).toEqual(["t3_project_list"]);
     }).pipe(Effect.provide(testLayer));
   });
 });

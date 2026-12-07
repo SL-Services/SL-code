@@ -14,7 +14,15 @@ import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environ
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { m as resolveMessage } from "../i18n/messages";
-import { FolderGit2Icon, FolderGitIcon, FolderIcon, PlusIcon, ScaleIcon } from "lucide-react";
+import {
+  FolderGit2Icon,
+  FolderGitIcon,
+  FolderIcon,
+  LockIcon,
+  PlusIcon,
+  ScaleIcon,
+  UsersIcon,
+} from "lucide-react";
 import {
   type Ref,
   type MouseEvent as ReactMouseEvent,
@@ -80,6 +88,8 @@ import { cn } from "~/lib/utils";
 
 import { observeResize } from "~/lib/observeResize";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
+import { type Teammate, useDraftTeammate } from "../state/teammates";
+import { runtimeModeConfig } from "./chat/runtimeModeConfig";
 
 const isClipboardApiUnavailableError = Schema.is(ClipboardApiUnavailableError);
 const isClipboardWriteError = Schema.is(ClipboardWriteError);
@@ -179,6 +189,10 @@ interface RunContextSelectorProps {
   onUsePreviousWorktree: () => void;
   addTargets: readonly AddProjectTarget[];
   onAddToMachine: (environmentId: EnvironmentId) => void;
+  /** Online teammates a draft can go to instead, and the one it goes to. */
+  teammates: ReadonlyArray<Teammate>;
+  teammate: Teammate | null;
+  onTeammateChange: (login: string) => void;
 }
 
 const RunContextSelector = memo(function RunContextSelector({
@@ -203,6 +217,9 @@ const RunContextSelector = memo(function RunContextSelector({
   onUsePreviousWorktree,
   addTargets,
   onAddToMachine,
+  teammates,
+  teammate,
+  onTeammateChange,
 }: RunContextSelectorProps) {
   const gt = useGT();
   const m = useMessages();
@@ -251,12 +268,18 @@ const RunContextSelector = memo(function RunContextSelector({
       <WorkspaceIcon className={isPanel ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3 shrink-0"} />
     </SharedTooltipTrigger>
   );
+  const targetLabel = teammate?.name ?? autoEnvironmentLabel;
   const environmentIcon = (
     <SharedTooltipTrigger
       render={<span className="inline-flex shrink-0" />}
-      label={autoEnvironmentLabel ?? activeEnvironment?.label ?? gt("Run on")}
+      label={targetLabel ?? activeEnvironment?.label ?? gt("Run on")}
     >
-      {autoEnvironmentLabel ? (
+      {teammate !== null ? (
+        <UsersIcon
+          className={isPanel ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3 shrink-0"}
+          aria-hidden="true"
+        />
+      ) : autoEnvironmentLabel ? (
         <ScaleIcon
           className={isPanel ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3 shrink-0"}
           aria-hidden="true"
@@ -277,7 +300,7 @@ const RunContextSelector = memo(function RunContextSelector({
     <>
       {icon}
       <ComposerContextLabel displayMode={displayMode}>
-        {autoEnvironmentLabel ??
+        {targetLabel ??
           (showEnvironmentIndicator ? (activeEnvironment?.label ?? gt("Run on")) : workspaceLabel)}
       </ComposerContextLabel>
       {/* Trailing in the panel, so every row label starts on the same edge. */}
@@ -297,7 +320,7 @@ const RunContextSelector = memo(function RunContextSelector({
         aria-label={
           isPanel
             ? gt("Run context: {context}", {
-                context: [autoEnvironmentLabel ?? activeEnvironment?.label, workspaceLabel]
+                context: [targetLabel ?? activeEnvironment?.label, workspaceLabel]
                   .filter(Boolean)
                   .join(", "),
               })
@@ -326,7 +349,7 @@ const RunContextSelector = memo(function RunContextSelector({
         aria-label={
           isPanel
             ? gt("Run context: {context}", {
-                context: [autoEnvironmentLabel ?? activeEnvironment?.label, workspaceLabel]
+                context: [targetLabel ?? activeEnvironment?.label, workspaceLabel]
                   .filter(Boolean)
                   .join(", "),
               })
@@ -360,7 +383,13 @@ const RunContextSelector = memo(function RunContextSelector({
                 <T>Run on</T>
               </MenuGroupLabel>
               <MenuRadioGroup
-                value={autoEnvironmentLabel ? "auto" : environmentId}
+                value={
+                  teammate !== null
+                    ? `teammate:${teammate.login}`
+                    : autoEnvironmentLabel
+                      ? "auto"
+                      : environmentId
+                }
                 onValueChange={(value) =>
                   value === "auto"
                     ? onAutoEnvironment?.()
@@ -426,6 +455,26 @@ const RunContextSelector = memo(function RunContextSelector({
                 </MenuSub>
               ) : null}
             </MenuGroup>
+            {teammates.length > 0 ? (
+              <MenuGroup>
+                <MenuGroupLabel>
+                  <T>Teammates</T>
+                </MenuGroupLabel>
+                <MenuRadioGroup
+                  value={teammate?.login ?? ""}
+                  onValueChange={(login) => onTeammateChange(String(login))}
+                >
+                  {teammates.map((mate) => (
+                    <MenuRadioItem key={mate.login} value={mate.login} closeOnClick>
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <UsersIcon className="size-3" aria-hidden="true" />
+                        <span className="min-w-0 truncate">{mate.name}</span>
+                      </span>
+                    </MenuRadioItem>
+                  ))}
+                </MenuRadioGroup>
+              </MenuGroup>
+            ) : null}
             {offersWorkspaceModes ? <MenuSeparator /> : null}
           </>
         ) : null}
@@ -641,7 +690,7 @@ function useLabelsOverflow(): readonly [
 export const BranchToolbar = memo(function BranchToolbar({
   layout = "composer",
   panelSection = "all",
-  forceNewWorktree = false,
+  forceNewWorktree: requestedForceNewWorktree = false,
   ref,
   environmentId,
   threadId,
@@ -673,6 +722,13 @@ export const BranchToolbar = memo(function BranchToolbar({
   // The composer retains resolved thread details while bootstrap cleanup can remove its shell.
   const activeProjectRef = scopeProjectRef(environmentId, projectId);
   const activeProject = useProject(activeProjectRef);
+  const team = useDraftTeammate(
+    environmentId,
+    draftId && !envLocked && !isServerThread ? draftId : null,
+  );
+  // A teammate's machine runs the task in a new worktree, supervised.
+  const toTeammate = team.teammate !== null;
+  const forceNewWorktree = requestedForceNewWorktree || toTeammate;
   const activeWorktreePath = forceNewWorktree ? null : worktreePath;
   const effectiveEnvMode = forceNewWorktree ? "worktree" : envMode;
   const envModeLocked = envLocked || (isServerThread && activeWorktreePath !== null);
@@ -721,9 +777,26 @@ export const BranchToolbar = memo(function BranchToolbar({
   const addTargets = useAddProjectTargets(activeProject, availableEnvironments);
   const onAddToMachine = (targetEnvironmentId: EnvironmentId | null) =>
     openAddProjectToMachine({ projectRef: activeProjectRef, targetEnvironmentId });
+  // A draft that can go to a teammate gets the picker even with one machine here; picking a
+  // machine takes it back.
+  const canTargetTeammate = team.teammates.length > 0 || team.teammate !== null;
+  const onEnvironmentChangeHere =
+    onEnvironmentChange || canTargetTeammate
+      ? (id: EnvironmentId) => {
+          team.setTeammate(null);
+          onEnvironmentChange?.(id);
+        }
+      : undefined;
+  const onAutoEnvironmentHere = onAutoEnvironment
+    ? () => {
+        team.setTeammate(null);
+        onAutoEnvironment();
+      }
+    : undefined;
   // A project on one machine still gets the picker when it can be added to another.
-  const hasMultipleEnvironments = (availableEnvironments?.length ?? 0) > 1 || addTargets.length > 0;
-  const showEnvironmentPicker = hasMultipleEnvironments && onEnvironmentChange !== undefined;
+  const hasMultipleEnvironments =
+    (availableEnvironments?.length ?? 0) > 1 || addTargets.length > 0 || canTargetTeammate;
+  const showEnvironmentPicker = hasMultipleEnvironments && onEnvironmentChangeHere !== undefined;
   const activeEnvironmentOption =
     availableEnvironments?.find((env) => env.environmentId === environmentId) ?? null;
   // Started threads get no handler but still show which machine they run on,
@@ -755,14 +828,17 @@ export const BranchToolbar = memo(function BranchToolbar({
             forceNewWorktree={forceNewWorktree}
             offersWorkspaceModes={showGitControls}
             autoEnvironmentLabel={autoEnvironmentLabel}
-            onAutoEnvironment={onAutoEnvironment}
+            onAutoEnvironment={onAutoEnvironmentHere}
             envLocked={envLocked}
             envModeLocked={envModeLocked}
             environmentId={environmentId}
             availableEnvironments={availableEnvironments}
+            teammates={team.teammates}
+            teammate={team.teammate}
+            onTeammateChange={team.setTeammate}
             showEnvironmentPicker={showEnvironmentPicker}
             showEnvironmentIndicator={activeEnvironmentOption !== null}
-            onEnvironmentChange={onEnvironmentChange}
+            onEnvironmentChange={onEnvironmentChangeHere}
             effectiveEnvMode={effectiveEnvMode}
             activeWorktreePath={activeWorktreePath}
             onEnvModeChange={onEnvModeChange}
@@ -807,14 +883,17 @@ export const BranchToolbar = memo(function BranchToolbar({
             forceNewWorktree={forceNewWorktree}
             offersWorkspaceModes={showGitControls}
             autoEnvironmentLabel={autoEnvironmentLabel}
-            onAutoEnvironment={onAutoEnvironment}
+            onAutoEnvironment={onAutoEnvironmentHere}
             envLocked={envLocked}
             envModeLocked={envModeLocked}
             environmentId={environmentId}
             availableEnvironments={availableEnvironments}
+            teammates={team.teammates}
+            teammate={team.teammate}
+            onTeammateChange={team.setTeammate}
             showEnvironmentPicker={showEnvironmentPicker}
             showEnvironmentIndicator={showEnvironmentIndicator}
-            onEnvironmentChange={onEnvironmentChange}
+            onEnvironmentChange={onEnvironmentChangeHere}
             effectiveEnvMode={effectiveEnvMode}
             activeWorktreePath={activeWorktreePath}
             onEnvModeChange={onEnvModeChange}
@@ -838,11 +917,16 @@ export const BranchToolbar = memo(function BranchToolbar({
             <>
               <BranchToolbarEnvironmentSelector
                 autoEnvironmentLabel={autoEnvironmentLabel}
-                onAutoEnvironment={onAutoEnvironment}
+                onAutoEnvironment={onAutoEnvironmentHere}
                 envLocked={envLocked}
                 environmentId={environmentId}
                 availableEnvironments={availableEnvironments}
-                {...(showEnvironmentPicker ? { onEnvironmentChange } : {})}
+                teammates={team.teammates}
+                teammate={team.teammate}
+                onTeammateChange={team.setTeammate}
+                {...(showEnvironmentPicker && onEnvironmentChangeHere
+                  ? { onEnvironmentChange: onEnvironmentChangeHere }
+                  : {})}
                 {...(addTargets.length > 0 ? { onAddToMachine: () => onAddToMachine(null) } : {})}
               />
               {showGitControls ? (
@@ -909,7 +993,24 @@ export const BranchToolbar = memo(function BranchToolbar({
           {...(onComposerFocusRequest ? { onComposerFocusRequest } : {})}
         />
       )}
-      {trailing}
+      {toTeammate ? (
+        <SharedTooltipTrigger
+          render={
+            <span
+              className="inline-flex h-7 items-center gap-1 px-1.75 text-muted-foreground/70 text-sm sm:h-6 sm:text-xs"
+              data-composer-context-control
+            />
+          }
+          label={m(runtimeModeConfig["approval-required"].description)}
+        >
+          <LockIcon className="size-3" aria-hidden="true" />
+          <ComposerContextLabel>
+            {m(runtimeModeConfig["approval-required"].label)}
+          </ComposerContextLabel>
+        </SharedTooltipTrigger>
+      ) : (
+        trailing
+      )}
     </ComposerSurface.ContextStrip>
   );
 });
