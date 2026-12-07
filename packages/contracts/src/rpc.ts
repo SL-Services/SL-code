@@ -27,6 +27,8 @@ import {
   HubMemberLinkInput,
   HubMemberLaunchInput,
   HubMemberLaunchResult,
+  HubShareSkillInput,
+  HubShareSkillResult,
   HubOfferError,
 } from "./hubOffers.ts";
 import {
@@ -622,6 +624,7 @@ export const WS_METHODS = {
   hubMembersList: "hubMembers.list",
   hubMembersLink: "hubMembers.link",
   hubMembersLaunch: "hubMembers.launch",
+  hubSkillShare: "hubSkill.share",
   hubPolicyList: "hubPolicy.list",
   hubPolicySet: "hubPolicy.set",
   hubConfigGet: "hubConfig.get",
@@ -1025,6 +1028,12 @@ const WsHubMembersLinkRpc = Rpc.make(WS_METHODS.hubMembersLink, {
 const WsHubMembersLaunchRpc = Rpc.make(WS_METHODS.hubMembersLaunch, {
   payload: HubMemberLaunchInput,
   success: HubMemberLaunchResult,
+  error: Schema.Union([HubOfferError, EnvironmentAuthorizationError]),
+});
+
+const WsHubSkillShareRpc = Rpc.make(WS_METHODS.hubSkillShare, {
+  payload: HubShareSkillInput,
+  success: HubShareSkillResult,
   error: Schema.Union([HubOfferError, EnvironmentAuthorizationError]),
 });
 
@@ -2654,6 +2663,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsHubPolicySetRpc,
   WsHubMembersLinkRpc,
   WsHubMembersLaunchRpc,
+  WsHubSkillShareRpc,
   WsHubConfigGetRpc,
   WsHubConfigSetRpc,
   WsHubConfigClearRpc,

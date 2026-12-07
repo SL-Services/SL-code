@@ -41,6 +41,7 @@ function setup(status: number, configured = true, responseBody: unknown = {}) {
   const machine = { gh: null as string | null, calls: 0 };
   // Orgs written to Claude Code's settings, undefined once the machine leaves the Hub.
   const marketplaceOrgs: Array<string | undefined> = [];
+  const shared: Array<{ org: string; token: string; skillFile: string }> = [];
   const gh = ProcessRunner.of({
     run: () =>
       Effect.sync(() => {
@@ -61,12 +62,18 @@ function setup(status: number, configured = true, responseBody: unknown = {}) {
     requests,
     machine,
     marketplaceOrgs,
+    shared,
     layer: layer.pipe(
       Layer.provide(Layer.succeed(HttpClient.HttpClient, client)),
       Layer.provide(Layer.succeed(ProcessRunner, gh)),
       Layer.provide(
         Layer.succeed(TeamMarketplace, {
           apply: (org) => Effect.sync(() => void marketplaceOrgs.push(org)),
+          share: (input) =>
+            Effect.sync(() => {
+              shared.push(input);
+              return "https://github.com/acme/sl-plugins/pull/1";
+            }),
         }),
       ),
     ),
@@ -80,6 +87,29 @@ describe("HubOffers", () => {
       const offers = yield* HubOffers;
       expect((yield* offers.members).configured).toBe(false);
       expect((yield* offers.policies).configured).toBe(false);
+    }).pipe(Effect.provide(testLayer));
+  });
+
+  it.effect("shares a skill only once a Hub names the org", () => {
+    const { layer: testLayer } = setup(200, false);
+    return Effect.gen(function* () {
+      const offers = yield* HubOffers;
+      const error = yield* offers
+        .shareSkill("/home/me/.claude/skills/x/SKILL.md")
+        .pipe(Effect.flip);
+      expect(error.reason).toBe("not_configured");
+    }).pipe(Effect.provide(testLayer));
+  });
+
+  it.effect("shares a skill with the machine's GitHub sign-in", () => {
+    const { machine, shared, layer: testLayer } = setup(200, true);
+    return Effect.gen(function* () {
+      const offers = yield* HubOffers;
+      const skillFile = "/home/me/.claude/skills/x/SKILL.md";
+      expect((yield* offers.shareSkill(skillFile).pipe(Effect.flip)).reason).toBe("share_failed");
+      machine.gh = "gh-token";
+      expect(yield* offers.shareSkill(skillFile)).toBe("https://github.com/acme/sl-plugins/pull/1");
+      expect(shared).toEqual([{ org: "acme", token: "gh-token", skillFile }]);
     }).pipe(Effect.provide(testLayer));
   });
 

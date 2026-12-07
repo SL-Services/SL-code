@@ -73,6 +73,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.hubPolicySet]: "hubOffers",
   [WS_METHODS.hubMembersLink]: "hubOffers",
   [WS_METHODS.hubMembersLaunch]: "hubOffers",
+  [WS_METHODS.hubSkillShare]: "hubOffers",
   [WS_METHODS.hubConfigGet]: "hubOffers",
   [WS_METHODS.hubConfigSet]: "hubOffers",
   [WS_METHODS.hubConfigClear]: "hubOffers",

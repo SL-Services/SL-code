@@ -10874,6 +10874,11 @@
     },
     " is this gateway."
   ],
+  "33a5c6ed15431a0e": "Pull request opened for {name}",
+  "d36e85fe7a82d1e5": "Teammates get the skill once it is merged.",
+  "9ddb69a668cae4c7": "Open pull request",
+  "75c9082fe7813d9d": "Could not share {name}",
+  "e869ad726d0fe4c1": "Share with team",
   "261ef4dd4b4d0788": "Team",
   "800a7a495685357f": "Global",
   "c9a7c50f6de62fd6": "Built-in",
