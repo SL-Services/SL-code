@@ -1,3 +1,8 @@
+import {
+  isDelegatedAppThread,
+  linkOriginIsFenced,
+  type OrchestrationV2AppThread,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -55,6 +60,17 @@ export const assembleProjectContext = Effect.fnUntraced(function* (input: {
   ].filter((section) => section !== "");
   return sections.length === 0 ? undefined : sections.join("\n\n");
 });
+
+/**
+ * Whether a thread's agent may read the owner's personal notes: not when it works for someone
+ * else, as a subagent or for a teammate's link below full access. A full-access link is the
+ * owner's own device.
+ */
+export const keepsPersonalContext = (
+  thread: Pick<OrchestrationV2AppThread, "lineage" | "delegatedFrom" | "linkOrigin">,
+) =>
+  !isDelegatedAppThread(thread) &&
+  (thread.linkOrigin === undefined || !linkOriginIsFenced(thread.linkOrigin));
 
 // shortcut: keyed by folder name, so two projects with the same basename share notes; use repo identity when Hub projects land.
 export const personalContextDir = (path: Path.Path, home: string, cwd: string) =>
