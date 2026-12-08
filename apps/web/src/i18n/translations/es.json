@@ -3014,8 +3014,8 @@
   "e64a058cde21bcdc": "Actualiza el cliente y el servidor a versiones compatibles.",
   "2682ac8c9cb59733": "Error al subir. Toca para reintentar.",
   "e8e07f50232cd188": "0 bytes",
-  "afdd4f7405c2b82b": [["size"], " MB"],
   "355422b3b11276a5": [["size"], " KB"],
+  "afdd4f7405c2b82b": [["size"], " MB"],
   "de748d475a22455f": [["count"], " MB"],
   "6cb5e268412dbce5": [["count"], " KB"],
   "8393d630bdc22274": [
@@ -6650,6 +6650,11 @@
   "08ee131f304c3cfa": "Commit",
   "7a5d1c9379d91c1d": "Último turno",
   "44ef16f15cee8fc2": "Carpeta del proyecto",
+  "e1672565cc9545a3": "Cargando el diff de la llamada a herramienta...",
+  "fe4b289ff5686116": "Cargando el diff del punto de control...",
+  "8fa199f02cb1cd36": "Cargando cambios sin commit...",
+  "77db329b7ed9ed27": "Cargando commit...",
+  "3f0383fb3807f7e0": "Cargando cambios...",
   "6a04fa75dce373d6": "El contenido de los archivos del diff no está disponible para esta selección.",
   "9f481f15058d36fd": ["Alcance del diff: ", ["scope"]],
   "796b2a85a59aadcf": ["Abrir el commit ", ["sha"]],
@@ -6709,11 +6714,6 @@
     " de ellos."
   ],
   "89a9b0978998f956": "Contenido vacío.",
-  "e1672565cc9545a3": "Cargando el diff de la llamada a herramienta...",
-  "fe4b289ff5686116": "Cargando el diff del punto de control...",
-  "8fa199f02cb1cd36": "Cargando cambios sin commit...",
-  "77db329b7ed9ed27": "Cargando commit...",
-  "3f0383fb3807f7e0": "Cargando cambios...",
   "86baff2955934c9e": "No hay cambios netos en esta selección.",
   "0c034466ee848dbd": "No hay ningún parche disponible para esta selección.",
   "3305c46717f8dac4": [
@@ -8263,6 +8263,8 @@
     ". Revisa el canal de actualizaciones en Ajustes para terminar el cambio."
   ],
   "da7dbb06eb0521bc": "Actualizado",
+  "1d45e88138b4a837": "Actualización lista para descargar",
+  "f44a122983fb1952": "Actualización lista para instalar",
   "013dce7362a001ba": [
     "Install update ",
     ["version"],
@@ -10901,7 +10903,7 @@
   "a3edb5a4f8bb2dce": "Descartar el error de entrada de voz",
   "991e292dfcee7568": ["Descartar (", ["shortcut"], ")"],
   "670c758e070f7814": "No se pudieron listar los micrófonos. El predeterminado del sistema sigue funcionando.",
-  "f6d97f9b7f3d8ace": "Micrófono seleccionado (no disponible)",
+  "fa38abe377bfcea4": "Micrófono guardado",
   "2d305326dda2e5da": "Del sistema",
   "0dc5834118cf4447": "Configurar la entrada de voz",
   "578735bb1c0efe74": "La entrada de voz está lista",
@@ -10934,8 +10936,6 @@
   "98ed8f506364a87f": "Cargando modelos de transcripción…",
   "a4e595301b3341ed": "Micrófono",
   "81c5624fe6591187": "Del sistema",
-  "c0324e108c6974ad": "Micrófono seleccionado (no disponible)",
-  "0b52e7b44f85c726": "Ese micrófono está desconectado. Elige otro.",
   "afe1cc07ca4f38b9": "Reintentar la carga de modelos",
   "877cb42d60a049ac": "Cancelar descarga",
   "664e063ad59d3538": "Ajustes de voz",
@@ -12234,6 +12234,7 @@
   "15c077af28a80771": "Solo los valores de las celdas. No se muestran gráficos, imágenes ni formato. Vista previa limitada a 250 000 filas, 1024 columnas y texto de celda acotado.",
   "05222a2449fdb67e": "Solo los valores de las celdas. No se muestran gráficos, imágenes ni formato.",
   "9fd5e1a67eef8abb": "Texto e imágenes. El diseño y los objetos incrustados pueden diferir del original.",
+  "a50be788ea7f39dd": "Esta hoja tiene valores más allá de las columnas mostradas en la vista previa.",
   "4e847c438e6e8535": "Esta hoja está vacía.",
   "1b663256ff527feb": "No se pudo renderizar este documento de Office.",
   "5cf1904d8d2547e8": "No se pudo cargar el visor de Office.",
@@ -12300,6 +12301,7 @@
   "c721b2d1d3a71b6e": "Las vistas previas de bases de datos están limitadas a 100 tablas.",
   "1dee3d6aebe912dd": "Las vistas previas de texto admiten archivos de hasta 256 MB.",
   "b32ba29fde7513d2": "Este archivo contiene datos binarios.",
+  "1739c231b22644c5": "Este archivo no es texto UTF-8. Ábrelo en otra aplicación para ver su contenido.",
   "6899ece6b5c96d88": "Una línea o registro supera el límite de vista previa de 1 MB.",
   "01747e7d54d77bcd": "Las vistas previas de texto admiten hasta 5 millones de filas.",
   "ff20cd8ef9ef937b": "La descarga del archivo quedó incompleta. Ciérralo y vuelve a intentarlo.",
@@ -15152,7 +15154,16 @@
   "739c6af9b23c2762": "No se pudo desactivar la fusión automática",
   "4567f447ab644255": "El host lo rechazó. Comprueba que tienes acceso de escritura y que la rama base no ha divergido de una forma que el host no puede fusionar.",
   "5aeab156de5a401f": "El host lo rechazó. Comprueba que la fusión automática está activada para este repositorio y que tienes acceso de escritura.",
-  "359ab84295216d99": ["Se cerraron ", ["closed"], " de ", ["total"], " pull requests"],
+  "7d63b633f9abbc41": [
+    [
+      "total",
+      "plural",
+      {
+        "one": ["Se cerraron ", ["closed"], " de ", ["total"], " pull request"],
+        "other": ["Se cerraron ", ["closed"], " de ", ["total"], " pull requests"]
+      }
+    ]
+  ],
   "57ea90f3b2eb4784": [
     [
       "closed",
@@ -17342,7 +17353,6 @@
   "ad4c0dc7cb149010": "Reiniciar y desactivar",
   "6cf55bab5d92fa90": "Reiniciar y activar",
   "cf6dd5eb5d624b4b": "Micrófonos, el preferido primero",
-  "fa38abe377bfcea4": "Micrófono guardado",
   "77ed3a8ee4c895f3": ["Subir ", ["name"]],
   "efea9381e4240de0": ["Bajar ", ["name"]],
   "83cae9e2273bb008": ["Olvidar ", ["name"]],
@@ -18564,6 +18574,7 @@
   "75824e151ce4baeb": "Fuente del prompt",
   "116978c1acb7c03c": "Fuente del código",
   "4cd47a014ad813a1": "Fuente de la terminal",
+  "00a02d9f361fedee": "Suavizado de fuentes",
   "0379c50b189c248a": "Viewport del navegador",
   "16e9aabb21d65288": "Zoom del navegador",
   "f8117eec5bb99dd1": "Apariencia del navegador",
@@ -18640,6 +18651,7 @@
   "d5110e041bd41b25": "Opciones de posponer",
   "ce4c1599719b5fd0": "Ajuste de línea",
   "50ae4184e50fc9f0": "Contexto del cuadro de mensaje",
+  "5b0e2687bc15a535": "Filas de hilos de la barra lateral",
   "7ab7e47220db2448": "Estado predeterminado de los archivos del diff",
   "705185649eb930eb": "Cambios de espacios en blanco en el diff",
   "462923364881e9ec": "Abrir los paneles de pull requests y cambios de forma proactiva",
@@ -18739,8 +18751,6 @@
   "d9507e2ba61f5d8a": "Restablecer las llamadas a herramientas en el chat al valor predeterminado",
   "c805c04e419a7bda": "Lo que oye un lector de pantalla del hilo abierto: el inicio de un turno, cuando te necesita y su final. Estado y mensajes añade lo que el agente escribe antes de su último mensaje. Todo añade cada paso.",
   "968e6c674606ef15": "Restablecer los anuncios del lector de pantalla al valor predeterminado",
-  "a3f935e3790361dc": "Show how full the context window is, and how much of your session and weekly limits is left, above the composer.",
-  "a797657c1cebd231": "Reset usage and context bars to default",
   "e105b889a58b66db": "Empieza el título de la ventana con el estado del hilo, como Necesita aprobación, y su nombre, para que los lectores de pantalla los lean primero al cambiar de app. Las barras de tareas, las pantallas compartidas y los registradores de tiempo también lo ven.",
   "ca90d2aed2c19d8e": "Restablecer el título de ventana para el lector de pantalla al valor predeterminado",
   "a97964cc6a5c7b10": "Elige los colores de las adiciones y eliminaciones, incluidos los recuentos de cambios.",
@@ -20222,7 +20232,6 @@
   "5d3d77350b09e739": "Tamaño de la fuente de la terminal",
   "c5523964c6410c74": "Usa un suavizado de texto en escala de grises más fino en lugar del predeterminado de macOS.",
   "72459557623bb3a4": "Restablecer el suavizado de fuentes al valor predeterminado",
-  "00a02d9f361fedee": "Suavizado de fuentes",
   "59fc7da969abeb76": "Ajusta por defecto las líneas largas en los bloques de código, los diffs y las vistas previas de archivos.",
   "2f235e2cee4e0fa0": "Restablecer el ajuste de línea al valor predeterminado",
   "dd67785d7253cec3": "Ajustar las líneas del código, los diffs y las vistas previas de archivos por defecto",
@@ -20617,7 +20626,6 @@
   "a85e5014889a9732": "ancho ancho completo columna diseño mensajes cuadro mensaje compositor monitor",
   "43641551d79f7e37": "ancho ancho completo en línea página renderizar gráfico panel artefacto centrado",
   "817c75fd131771b6": "personalizar mostrar ocultar panel tarjeta entorno editor scripts rama pull request git cambios servidores automatizaciones linaje uso límites 5 horas semanal cuota tokens ventana de contexto",
-  "5b0e2687bc15a535": "Filas de hilos de la barra lateral",
   "b5c67211f1634ede": "personalizar diseño barra lateral hilo fila tarjeta línea rama worktree entorno máquina proyecto pull request incidencias terminales agentes ocultar mover",
   "a9c3ac6e1ee4a822": "esfuerzo de razonamiento pensamiento barras gráfico palabra etiqueta nivel cuadro mensaje compositor",
   "d588ba32a73e7116": "latex tex katex ecuaciones fórmulas markdown",
@@ -21114,7 +21122,6 @@
       }
     ]
   ],
-  "05c953d942199bee": "Actualización lista para descargar",
   "bf9b64067962d8fa": "Novedades",
   "bfb881c6040ecffa": [
     "Cambios en ",
@@ -21202,6 +21209,18 @@
     ]
   ],
   "14eb31f3eb6dda11": "Actualizar",
+  "c8bac68c57d8335f": [
+    "Servidores a",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ],
   "3d9a2f6b9c114039": "Proveedores",
   "f4baf8deafbb227d": "Omitido",
   "f938bb483eb3d189": "se reinicia el último",
@@ -21843,6 +21862,7 @@
   "4d5b104acfa26dae": "Abrir como hilo completo",
   "e9fa2a9e07bc739a": "Abrir en su propia página",
   "8d190462c2dd9550": "Cerrar el panel",
+  "cfb5a6c51e948b3f": "Este enlace no indica de qué ejecución proviene.",
   "c39d3d15fe08b066": "Esta ejecución ya no lo incluye.",
   "115c69de3202f664": "Abrir",
   "a7cada74ffde72c4": [
@@ -22149,6 +22169,7 @@
   "0e8e6c1fcc13f183": "No se pudo dibujar esta diapositiva.",
   "b8699141a765d996": "Diapositiva oculta",
   "cc8f5047ecbc7757": "Este libro no tiene hojas visibles.",
+  "e89641b1ab544173": "No se pudo abrir esta hoja.",
   "8884cc0b9558c120": [
     [
       "count",
@@ -22159,7 +22180,6 @@
       }
     ]
   ],
-  "e89641b1ab544173": "No se pudo abrir esta hoja.",
   "b59e148b58063f63": "No se pudieron dibujar estas celdas. Prueba a desplazarte a otra zona.",
   "47c6aaf52712cbf0": "No se pudieron dibujar estas celdas.",
   "949398bd7daa657e": "Redimensionando la vista previa...",

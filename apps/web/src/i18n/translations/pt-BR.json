@@ -3008,8 +3008,8 @@
   "e64a058cde21bcdc": "Atualize o cliente e o servidor para versões compatíveis.",
   "2682ac8c9cb59733": "Falha no envio. Toque para tentar novamente.",
   "e8e07f50232cd188": "0 bytes",
-  "afdd4f7405c2b82b": [["size"], " MB"],
   "355422b3b11276a5": [["size"], " KB"],
+  "afdd4f7405c2b82b": [["size"], " MB"],
   "de748d475a22455f": [["count"], " MB"],
   "6cb5e268412dbce5": [["count"], " KB"],
   "8393d630bdc22274": [
@@ -6652,6 +6652,11 @@
   "08ee131f304c3cfa": "Commit",
   "7a5d1c9379d91c1d": "Último turno",
   "44ef16f15cee8fc2": "Pasta do projeto",
+  "e1672565cc9545a3": "Carregando o diff da chamada de ferramenta...",
+  "fe4b289ff5686116": "Carregando o diff do checkpoint...",
+  "8fa199f02cb1cd36": "Carregando alterações sem commit...",
+  "77db329b7ed9ed27": "Carregando commit...",
+  "3f0383fb3807f7e0": "Carregando alterações...",
   "6a04fa75dce373d6": "O conteúdo dos arquivos do diff não está disponível para esta seleção.",
   "9f481f15058d36fd": ["Escopo do diff: ", ["scope"]],
   "796b2a85a59aadcf": ["Abrir commit ", ["sha"]],
@@ -6711,11 +6716,6 @@
     " deles."
   ],
   "89a9b0978998f956": "Conteúdo vazio.",
-  "e1672565cc9545a3": "Carregando o diff da chamada de ferramenta...",
-  "fe4b289ff5686116": "Carregando o diff do checkpoint...",
-  "8fa199f02cb1cd36": "Carregando alterações sem commit...",
-  "77db329b7ed9ed27": "Carregando commit...",
-  "3f0383fb3807f7e0": "Carregando alterações...",
   "86baff2955934c9e": "Nenhuma alteração líquida nesta seleção.",
   "0c034466ee848dbd": "Nenhum patch disponível para esta seleção.",
   "3305c46717f8dac4": [
@@ -8291,6 +8291,8 @@
     ". Revise o canal de atualização em Configurações para concluir a troca."
   ],
   "da7dbb06eb0521bc": "Atualizado",
+  "1d45e88138b4a837": "Atualização pronta para baixar",
+  "f44a122983fb1952": "Atualização pronta para instalar",
   "013dce7362a001ba": [
     "Install update ",
     ["version"],
@@ -10941,7 +10943,7 @@
   "a3edb5a4f8bb2dce": "Dispensar erro da entrada de voz",
   "991e292dfcee7568": ["Dispensar (", ["shortcut"], ")"],
   "670c758e070f7814": "Não foi possível listar os microfones. O padrão do sistema continua funcionando.",
-  "f6d97f9b7f3d8ace": "Microfone selecionado (indisponível)",
+  "fa38abe377bfcea4": "Microfone salvo",
   "2d305326dda2e5da": "Padrão do sistema",
   "0dc5834118cf4447": "Configurar entrada de voz",
   "578735bb1c0efe74": "A entrada de voz está pronta",
@@ -10974,8 +10976,6 @@
   "98ed8f506364a87f": "Carregando modelos de transcrição…",
   "a4e595301b3341ed": "Microfone",
   "81c5624fe6591187": "Padrão do sistema",
-  "c0324e108c6974ad": "Microfone selecionado (indisponível)",
-  "0b52e7b44f85c726": "Esse microfone está desconectado. Escolha outro.",
   "afe1cc07ca4f38b9": "Tentar carregar os modelos novamente",
   "877cb42d60a049ac": "Cancelar download",
   "664e063ad59d3538": "Configurações de voz",
@@ -12276,6 +12276,7 @@
   "15c077af28a80771": "Só valores das células. Gráficos, imagens e formatação não são mostrados. Pré-visualização limitada a 250.000 linhas, 1.024 colunas e texto de célula limitado.",
   "05222a2449fdb67e": "Só valores das células. Gráficos, imagens e formatação não são mostrados.",
   "9fd5e1a67eef8abb": "Texto e imagens. O layout e os objetos incorporados podem ser diferentes do original.",
+  "a50be788ea7f39dd": "Esta planilha tem valores além das colunas mostradas na visualização.",
   "4e847c438e6e8535": "Esta planilha está vazia.",
   "1b663256ff527feb": "Não foi possível renderizar este documento do Office.",
   "5cf1904d8d2547e8": "Não foi possível carregar o visualizador do Office.",
@@ -12342,6 +12343,7 @@
   "c721b2d1d3a71b6e": "As pré-visualizações de bancos de dados são limitadas a 100 tabelas.",
   "1dee3d6aebe912dd": "As pré-visualizações de texto suportam arquivos de até 256 MB.",
   "b32ba29fde7513d2": "Este arquivo contém dados binários.",
+  "1739c231b22644c5": "Este arquivo não é texto UTF-8. Abra-o em outro aplicativo para ver o conteúdo.",
   "6899ece6b5c96d88": "Uma linha ou registro excede o limite de pré-visualização de 1 MB.",
   "01747e7d54d77bcd": "As pré-visualizações de texto suportam até 5 milhões de linhas.",
   "ff20cd8ef9ef937b": "O download do arquivo ficou incompleto. Feche-o e tente novamente.",
@@ -15191,7 +15193,16 @@
   "739c6af9b23c2762": "Não foi possível desativar o merge automático",
   "4567f447ab644255": "O host recusou. Verifique se você tem acesso de gravação e se o branch base não divergiu de um jeito que o host não consegue mesclar.",
   "5aeab156de5a401f": "O host recusou. Verifique se o merge automático está ativado neste repositório e se você tem acesso de gravação.",
-  "359ab84295216d99": [["closed"], " de ", ["total"], " pull requests fechados"],
+  "7d63b633f9abbc41": [
+    [
+      "total",
+      "plural",
+      {
+        "one": [["closed"], " de ", ["total"], " pull request fechado"],
+        "other": [["closed"], " de ", ["total"], " pull requests fechados"]
+      }
+    ]
+  ],
   "57ea90f3b2eb4784": [
     [
       "closed",
@@ -17370,7 +17381,6 @@
   "ad4c0dc7cb149010": "Reiniciar e desativar",
   "6cf55bab5d92fa90": "Reiniciar e ativar",
   "cf6dd5eb5d624b4b": "Microfones, preferido primeiro",
-  "fa38abe377bfcea4": "Microfone salvo",
   "77ed3a8ee4c895f3": ["Mover ", ["name"], " para cima"],
   "efea9381e4240de0": ["Mover ", ["name"], " para baixo"],
   "83cae9e2273bb008": ["Esquecer ", ["name"]],
@@ -18585,6 +18595,7 @@
   "75824e151ce4baeb": "Fonte do prompt",
   "116978c1acb7c03c": "Fonte do código",
   "4cd47a014ad813a1": "Fonte do terminal",
+  "00a02d9f361fedee": "Suavização de fonte",
   "0379c50b189c248a": "Viewport do navegador",
   "16e9aabb21d65288": "Zoom do navegador",
   "f8117eec5bb99dd1": "Aparência do navegador",
@@ -18661,6 +18672,7 @@
   "d5110e041bd41b25": "Opções de adiamento",
   "ce4c1599719b5fd0": "Quebra de linha",
   "50ae4184e50fc9f0": "Contexto do editor de mensagens",
+  "5b0e2687bc15a535": "Linhas de thread da barra lateral",
   "7ab7e47220db2448": "Estado padrão dos arquivos no diff",
   "705185649eb930eb": "Alterações de espaço em branco no diff",
   "462923364881e9ec": "Abrir os painéis de pull requests e alterações proativamente",
@@ -18760,8 +18772,6 @@
   "d9507e2ba61f5d8a": "Redefinir as chamadas de ferramentas no chat para o padrão",
   "c805c04e419a7bda": "O que o leitor de tela ouve da thread aberta: um turno começando, precisando de você e terminando. \"Status e mensagens\" adiciona o que o agente escreve antes da última mensagem. \"Tudo\" adiciona cada etapa.",
   "968e6c674606ef15": "Redefinir os anúncios do leitor de tela para o padrão",
-  "a3f935e3790361dc": "Show how full the context window is, and how much of your session and weekly limits is left, above the composer.",
-  "a797657c1cebd231": "Reset usage and context bars to default",
   "e105b889a58b66db": "Começa o título da janela com o status da thread, como Precisa de aprovação, e o nome dela, para que leitores de tela os leiam primeiro quando você troca de app. Barras de tarefas, telas compartilhadas e rastreadores de tempo também o veem.",
   "ca90d2aed2c19d8e": "Redefinir o título da janela para o leitor de tela para o padrão",
   "a97964cc6a5c7b10": "Escolha as cores de adições e exclusões, incluindo as contagens de alterações.",
@@ -20246,7 +20256,6 @@
   "5d3d77350b09e739": "Tamanho da fonte do terminal",
   "c5523964c6410c74": "Usa uma suavização de texto em tons de cinza mais fina em vez da padrão do macOS.",
   "72459557623bb3a4": "Redefinir a suavização de fontes para o padrão",
-  "00a02d9f361fedee": "Suavização de fonte",
   "59fc7da969abeb76": "Quebra linhas longas em blocos de código, diffs e pré-visualizações de arquivos por padrão.",
   "2f235e2cee4e0fa0": "Redefinir a quebra de linha para o padrão",
   "dd67785d7253cec3": "Quebrar linhas no código, nos diffs e nas pré-visualizações de arquivos por padrão",
@@ -20646,7 +20655,6 @@
   "a85e5014889a9732": "largo largura total coluna layout mensagens editor de mensagens monitor",
   "43641551d79f7e37": "largo largura total em linha página renderizar gráfico painel artefato centralizado",
   "817c75fd131771b6": "personalizar mostrar ocultar painel cartão ambiente editor scripts branch pull request git alterações servidores automações linhagem uso limites 5 horas semanal cota tokens janela de contexto",
-  "5b0e2687bc15a535": "Linhas de thread da barra lateral",
   "b5c67211f1634ede": "personalizar layout barra lateral thread linha cartão branch worktree ambiente máquina projeto pull request issues terminais agentes ocultar mover",
   "a9c3ac6e1ee4a822": "esforço de raciocínio pensamento barras gráfico palavra rótulo nível editor de mensagens",
   "d588ba32a73e7116": "latex tex katex equações fórmulas markdown",
@@ -21133,7 +21141,6 @@
       }
     ]
   ],
-  "05c953d942199bee": "Atualização pronta para baixar",
   "bf9b64067962d8fa": "O que mudou",
   "bfb881c6040ecffa": [
     "Alterações em ",
@@ -21219,6 +21226,18 @@
     ]
   ],
   "14eb31f3eb6dda11": "Atualizar",
+  "c8bac68c57d8335f": [
+    "Servidores para",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ],
   "3d9a2f6b9c114039": "Provedores",
   "f4baf8deafbb227d": "Ignorado",
   "f938bb483eb3d189": "reinicia por último",
@@ -21854,6 +21873,7 @@
   "4d5b104acfa26dae": "Abrir como thread completa",
   "e9fa2a9e07bc739a": "Abrir na própria página",
   "8d190462c2dd9550": "Fechar o painel",
+  "cfb5a6c51e948b3f": "Este link não diz de qual execução isto vem.",
   "c39d3d15fe08b066": "Esta execução não o lista mais.",
   "115c69de3202f664": "Abrir",
   "a7cada74ffde72c4": [
@@ -22160,6 +22180,7 @@
   "0e8e6c1fcc13f183": "Não foi possível desenhar este slide.",
   "b8699141a765d996": "Slide oculto",
   "cc8f5047ecbc7757": "Esta pasta de trabalho não tem planilhas visíveis.",
+  "e89641b1ab544173": "Não foi possível abrir esta planilha.",
   "8884cc0b9558c120": [
     [
       "count",
@@ -22170,7 +22191,6 @@
       }
     ]
   ],
-  "e89641b1ab544173": "Não foi possível abrir esta planilha.",
   "b59e148b58063f63": "Não foi possível desenhar estas células. Tente rolar para outra área.",
   "47c6aaf52712cbf0": "Não foi possível desenhar estas células.",
   "949398bd7daa657e": "Redimensionando pré-visualização...",

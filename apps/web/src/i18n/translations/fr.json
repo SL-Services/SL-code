@@ -3043,8 +3043,8 @@
   "e64a058cde21bcdc": "Mettez à jour le client et le serveur vers des versions compatibles.",
   "2682ac8c9cb59733": "Échec de l’envoi. Touchez pour réessayer.",
   "e8e07f50232cd188": "0 octet",
-  "afdd4f7405c2b82b": [["size"], " Mo"],
   "355422b3b11276a5": [["size"], " Ko"],
+  "afdd4f7405c2b82b": [["size"], " Mo"],
   "de748d475a22455f": [["count"], " Mo"],
   "6cb5e268412dbce5": [["count"], " Ko"],
   "8393d630bdc22274": [
@@ -6698,6 +6698,11 @@
   "08ee131f304c3cfa": "Commit",
   "7a5d1c9379d91c1d": "Dernier tour",
   "44ef16f15cee8fc2": "Dossier du projet",
+  "e1672565cc9545a3": "Chargement du diff de l’appel d’outil...",
+  "fe4b289ff5686116": "Chargement du diff du point de contrôle...",
+  "8fa199f02cb1cd36": "Chargement des modifications non commitées...",
+  "77db329b7ed9ed27": "Chargement du commit...",
+  "3f0383fb3807f7e0": "Chargement des modifications...",
   "6a04fa75dce373d6": "Le contenu des fichiers du diff n’est pas disponible pour cette sélection.",
   "9f481f15058d36fd": ["Portée du diff : ", ["scope"]],
   "796b2a85a59aadcf": ["Ouvrir le commit ", ["sha"]],
@@ -6757,11 +6762,6 @@
     "."
   ],
   "89a9b0978998f956": "Contenu vide.",
-  "e1672565cc9545a3": "Chargement du diff de l’appel d’outil...",
-  "fe4b289ff5686116": "Chargement du diff du point de contrôle...",
-  "8fa199f02cb1cd36": "Chargement des modifications non commitées...",
-  "77db329b7ed9ed27": "Chargement du commit...",
-  "3f0383fb3807f7e0": "Chargement des modifications...",
   "86baff2955934c9e": "Aucune modification nette dans cette sélection.",
   "0c034466ee848dbd": "Aucun patch disponible pour cette sélection.",
   "3305c46717f8dac4": [
@@ -8310,6 +8310,8 @@
     ". Vérifiez le canal de mise à jour dans les Réglages pour terminer le changement."
   ],
   "da7dbb06eb0521bc": "À jour",
+  "1d45e88138b4a837": "Mise à jour prête à être téléchargée",
+  "f44a122983fb1952": "Mise à jour prête à être installée",
   "013dce7362a001ba": [
     "Install update ",
     ["version"],
@@ -10978,7 +10980,7 @@
   "a3edb5a4f8bb2dce": "Ignorer l’erreur de saisie vocale",
   "991e292dfcee7568": ["Ignorer (", ["shortcut"], ")"],
   "670c758e070f7814": "Impossible de lister les micros. Le micro par défaut du système fonctionne toujours.",
-  "f6d97f9b7f3d8ace": "Micro sélectionné (indisponible)",
+  "fa38abe377bfcea4": "Microphone enregistré",
   "2d305326dda2e5da": "Par défaut du système",
   "0dc5834118cf4447": "Configurer la saisie vocale",
   "578735bb1c0efe74": "La saisie vocale est prête",
@@ -11011,8 +11013,6 @@
   "98ed8f506364a87f": "Chargement des modèles de transcription…",
   "a4e595301b3341ed": "Micro",
   "81c5624fe6591187": "Par défaut du système",
-  "c0324e108c6974ad": "Micro sélectionné (indisponible)",
-  "0b52e7b44f85c726": "Ce micro est débranché. Choisissez-en un autre.",
   "afe1cc07ca4f38b9": "Réessayer de charger les modèles",
   "877cb42d60a049ac": "Annuler le téléchargement",
   "664e063ad59d3538": "Paramètres vocaux",
@@ -12314,6 +12314,7 @@
   "15c077af28a80771": "Valeurs des cellules uniquement. Les graphiques, les images et la mise en forme ne sont pas affichés. Aperçu limité à 250 000 lignes, 1 024 colonnes et un texte de cellule borné.",
   "05222a2449fdb67e": "Valeurs des cellules uniquement. Les graphiques, les images et la mise en forme ne sont pas affichés.",
   "9fd5e1a67eef8abb": "Texte et images. La mise en page et les objets incorporés peuvent différer de l’original.",
+  "a50be788ea7f39dd": "Cette feuille contient des valeurs au-delà des colonnes affichées dans l’aperçu.",
   "4e847c438e6e8535": "Cette feuille est vide.",
   "1b663256ff527feb": "Impossible d’afficher ce document Office.",
   "5cf1904d8d2547e8": "Impossible de charger la visionneuse Office.",
@@ -12380,6 +12381,7 @@
   "c721b2d1d3a71b6e": "Les aperçus de bases de données sont limités à 100 tables.",
   "1dee3d6aebe912dd": "Les aperçus de texte prennent en charge les fichiers jusqu’à 256 Mo.",
   "b32ba29fde7513d2": "Ce fichier contient des données binaires.",
+  "1739c231b22644c5": "Ce fichier n’est pas du texte UTF-8. Ouvrez-le dans une autre application pour afficher son contenu.",
   "6899ece6b5c96d88": "Une ligne ou un enregistrement dépasse la limite d’aperçu de 1 Mo.",
   "01747e7d54d77bcd": "Les aperçus de texte prennent en charge jusqu’à 5 millions de lignes.",
   "ff20cd8ef9ef937b": "Le téléchargement du fichier est incomplet. Fermez-le et réessayez.",
@@ -15228,7 +15230,16 @@
   "739c6af9b23c2762": "Impossible de désactiver la fusion automatique",
   "4567f447ab644255": "L’hôte a refusé. Vérifiez que vous avez l’accès en écriture et que la branche de base n’a pas divergé d’une manière que l’hôte ne peut pas fusionner.",
   "5aeab156de5a401f": "L’hôte a refusé. Vérifiez que la fusion automatique est activée pour ce dépôt et que vous avez l’accès en écriture.",
-  "359ab84295216d99": [["closed"], " pull requests fermées sur ", ["total"]],
+  "7d63b633f9abbc41": [
+    [
+      "total",
+      "plural",
+      {
+        "one": [["closed"], " pull request fermée sur ", ["total"]],
+        "other": [["closed"], " pull requests fermées sur ", ["total"]]
+      }
+    ]
+  ],
   "57ea90f3b2eb4784": [
     [
       "closed",
@@ -17427,7 +17438,6 @@
   "ad4c0dc7cb149010": "Redémarrer et désactiver",
   "6cf55bab5d92fa90": "Redémarrer et activer",
   "cf6dd5eb5d624b4b": "Microphones, par ordre de préférence",
-  "fa38abe377bfcea4": "Microphone enregistré",
   "77ed3a8ee4c895f3": ["Monter ", ["name"]],
   "efea9381e4240de0": ["Descendre ", ["name"]],
   "83cae9e2273bb008": ["Oublier ", ["name"]],
@@ -18075,7 +18085,7 @@
       "count",
       "plural",
       {
-        "one": ["Échantillonnage toutes les ", ["seconds"], " seconde"],
+        "one": ["Échantillonnage à intervalles de ", ["seconds"], " seconde"],
         "other": ["Échantillonnage toutes les ", ["seconds"], " secondes"]
       }
     ]
@@ -18659,6 +18669,7 @@
   "75824e151ce4baeb": "Police du prompt",
   "116978c1acb7c03c": "Police du code",
   "4cd47a014ad813a1": "Police du terminal",
+  "00a02d9f361fedee": "Lissage des polices",
   "0379c50b189c248a": "Fenêtre d’affichage du navigateur",
   "16e9aabb21d65288": "Zoom du navigateur",
   "f8117eec5bb99dd1": "Apparence du navigateur",
@@ -18735,6 +18746,7 @@
   "d5110e041bd41b25": "Options de report",
   "ce4c1599719b5fd0": "Retour à la ligne",
   "50ae4184e50fc9f0": "Contexte de la zone de saisie",
+  "5b0e2687bc15a535": "Lignes de fil de la barre latérale",
   "7ab7e47220db2448": "État par défaut des fichiers du diff",
   "705185649eb930eb": "Modifications d’espaces dans le diff",
   "462923364881e9ec": "Ouvrir proactivement les panneaux des pull requests et des modifications",
@@ -18834,8 +18846,6 @@
   "d9507e2ba61f5d8a": "Réinitialiser les appels d’outils dans la discussion à la valeur par défaut",
   "c805c04e419a7bda": "Ce que le lecteur d’écran annonce du fil ouvert : le début d’un tour, quand il a besoin de vous, et sa fin. Statut et messages ajoute ce que l’agent écrit avant son dernier message. Tout ajoute chaque étape.",
   "968e6c674606ef15": "Réinitialiser les annonces du lecteur d’écran à la valeur par défaut",
-  "a3f935e3790361dc": "Show how full the context window is, and how much of your session and weekly limits is left, above the composer.",
-  "a797657c1cebd231": "Reset usage and context bars to default",
   "e105b889a58b66db": "Commence le titre de la fenêtre par le statut du fil, comme Approbation requise, et par son nom, pour que les lecteurs d’écran les lisent en premier quand vous changez d’app. Les barres des tâches, les écrans partagés et les outils de suivi du temps le voient aussi.",
   "ca90d2aed2c19d8e": "Réinitialiser le titre de fenêtre pour le lecteur d’écran à la valeur par défaut",
   "a97964cc6a5c7b10": "Choisissez les couleurs des ajouts et des suppressions, y compris les compteurs de modifications.",
@@ -20340,7 +20350,6 @@
   "5d3d77350b09e739": "Taille de police du terminal",
   "c5523964c6410c74": "Utilise un lissage du texte en niveaux de gris plus fin au lieu de celui de macOS par défaut.",
   "72459557623bb3a4": "Réinitialiser le lissage des polices à la valeur par défaut",
-  "00a02d9f361fedee": "Lissage des polices",
   "59fc7da969abeb76": "Renvoie à la ligne les lignes longues dans les blocs de code, les diffs et les aperçus de fichiers par défaut.",
   "2f235e2cee4e0fa0": "Réinitialiser le retour à la ligne à la valeur par défaut",
   "dd67785d7253cec3": "Renvoyer à la ligne le code, les diffs et les aperçus de fichiers par défaut",
@@ -20742,7 +20751,6 @@
   "a85e5014889a9732": "large pleine largeur colonne mise en page messages zone de saisie écran",
   "43641551d79f7e37": "large pleine largeur intégré page rendu graphique tableau de bord artefact centré",
   "817c75fd131771b6": "personnaliser afficher masquer panneau carte environnement éditeur scripts branche pull request modifications git serveurs automatisations lignée utilisation limites 5 heures hebdomadaire quota jetons fenêtre de contexte",
-  "5b0e2687bc15a535": "Lignes de fil de la barre latérale",
   "b5c67211f1634ede": "personnaliser disposition barre latérale fil ligne carte branche worktree environnement machine projet pull request tickets terminaux agents masquer déplacer",
   "a9c3ac6e1ee4a822": "effort de raisonnement réflexion barres graphique mot libellé niveau zone de saisie",
   "d588ba32a73e7116": "latex tex katex équations formules markdown",
@@ -21229,7 +21237,6 @@
       }
     ]
   ],
-  "05c953d942199bee": "Mise à jour prête à être téléchargée",
   "bf9b64067962d8fa": "Nouveautés",
   "bfb881c6040ecffa": [
     "Modifications dans ",
@@ -21315,6 +21322,18 @@
     ]
   ],
   "14eb31f3eb6dda11": "Mettre à jour",
+  "c8bac68c57d8335f": [
+    "Serveurs vers",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ],
   "3d9a2f6b9c114039": "Fournisseurs",
   "f4baf8deafbb227d": "Ignorés",
   "f938bb483eb3d189": "redémarre en dernier",
@@ -21953,6 +21972,7 @@
   "4d5b104acfa26dae": "Ouvrir comme fil complet",
   "e9fa2a9e07bc739a": "Ouvrir sur sa propre page",
   "8d190462c2dd9550": "Fermer le panneau",
+  "cfb5a6c51e948b3f": "Ce lien n’indique pas de quelle exécution cela provient.",
   "c39d3d15fe08b066": "Cette exécution ne le mentionne plus.",
   "115c69de3202f664": "Ouvrir",
   "a7cada74ffde72c4": [
@@ -22259,6 +22279,7 @@
   "0e8e6c1fcc13f183": "Cette diapositive n’a pas pu être affichée.",
   "b8699141a765d996": "Diapositive masquée",
   "cc8f5047ecbc7757": "Ce classeur n’a aucune feuille visible.",
+  "e89641b1ab544173": "Cette feuille n’a pas pu être ouverte.",
   "8884cc0b9558c120": [
     [
       "count",
@@ -22269,7 +22290,6 @@
       }
     ]
   ],
-  "e89641b1ab544173": "Cette feuille n’a pas pu être ouverte.",
   "b59e148b58063f63": "Ces cellules n’ont pas pu être affichées. Essayez de faire défiler vers une autre zone.",
   "47c6aaf52712cbf0": "Ces cellules n’ont pas pu être affichées.",
   "949398bd7daa657e": "Redimensionnement de l’aperçu...",

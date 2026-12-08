@@ -3646,8 +3646,8 @@
   "e64a058cde21bcdc": "Zaktualizuj klienta i serwer do zgodnych wersji.",
   "2682ac8c9cb59733": "Nie udało się przesłać. Dotknij, aby spróbować ponownie.",
   "e8e07f50232cd188": "0 bajtów",
-  "afdd4f7405c2b82b": [["size"], " MB"],
   "355422b3b11276a5": [["size"], " KB"],
+  "afdd4f7405c2b82b": [["size"], " MB"],
   "de748d475a22455f": [["count"], " MB"],
   "6cb5e268412dbce5": [["count"], " KB"],
   "8393d630bdc22274": [
@@ -7375,6 +7375,11 @@
   "08ee131f304c3cfa": "Commit",
   "7a5d1c9379d91c1d": "Ostatnia tura",
   "44ef16f15cee8fc2": "Folder projektu",
+  "e1672565cc9545a3": "Wczytywanie diff wywołania narzędzia...",
+  "fe4b289ff5686116": "Wczytywanie diff punktu kontrolnego...",
+  "8fa199f02cb1cd36": "Wczytywanie niezcommitowanych zmian...",
+  "77db329b7ed9ed27": "Wczytywanie commita...",
+  "3f0383fb3807f7e0": "Wczytywanie zmian...",
   "6a04fa75dce373d6": "Zawartość pliku diff jest niedostępna dla tego zaznaczenia.",
   "9f481f15058d36fd": ["Zakres diff: ", ["scope"]],
   "796b2a85a59aadcf": ["Otwórz commit ", ["sha"]],
@@ -7438,11 +7443,6 @@
     " z nich."
   ],
   "89a9b0978998f956": "Pusta zawartość.",
-  "e1672565cc9545a3": "Wczytywanie diff wywołania narzędzia...",
-  "fe4b289ff5686116": "Wczytywanie diff punktu kontrolnego...",
-  "8fa199f02cb1cd36": "Wczytywanie niezcommitowanych zmian...",
-  "77db329b7ed9ed27": "Wczytywanie commita...",
-  "3f0383fb3807f7e0": "Wczytywanie zmian...",
   "86baff2955934c9e": "Brak zmian netto w tym zaznaczeniu.",
   "0c034466ee848dbd": "Brak dostępnej łatki dla tego zaznaczenia.",
   "3305c46717f8dac4": [
@@ -9148,6 +9148,8 @@
     ". Sprawdź tor aktualizacji w Ustawieniach, aby zakończyć przełączanie."
   ],
   "da7dbb06eb0521bc": "Aktualne",
+  "1d45e88138b4a837": "Aktualizacja gotowa do pobrania",
+  "f44a122983fb1952": "Aktualizacja gotowa do instalacji",
   "013dce7362a001ba": [
     "Install update ",
     ["version"],
@@ -11884,7 +11886,7 @@
   "a3edb5a4f8bb2dce": "Zamknij błąd wprowadzania głosowego",
   "991e292dfcee7568": ["Zamknij (", ["shortcut"], ")"],
   "670c758e070f7814": "Nie udało się wyświetlić listy mikrofonów. Domyślny systemowy nadal działa.",
-  "f6d97f9b7f3d8ace": "Wybrany mikrofon (niedostępny)",
+  "fa38abe377bfcea4": "Zapisany mikrofon",
   "2d305326dda2e5da": "Domyślny systemowy",
   "0dc5834118cf4447": "Skonfiguruj wprowadzanie głosowe",
   "578735bb1c0efe74": "Wprowadzanie głosowe jest gotowe",
@@ -11917,8 +11919,6 @@
   "98ed8f506364a87f": "Wczytywanie modeli transkrypcji…",
   "a4e595301b3341ed": "Mikrofon",
   "81c5624fe6591187": "Domyślny systemowy",
-  "c0324e108c6974ad": "Wybrany mikrofon (niedostępny)",
-  "0b52e7b44f85c726": "Ten mikrofon jest odłączony. Wybierz inny.",
   "afe1cc07ca4f38b9": "Ponów wczytywanie modeli",
   "877cb42d60a049ac": "Anuluj pobieranie",
   "664e063ad59d3538": "Ustawienia głosu",
@@ -13298,6 +13298,7 @@
   "15c077af28a80771": "Tylko wartości komórek. Wykresy, obrazy i formatowanie nie są wyświetlane. Podgląd ograniczony do 250 000 wierszy, 1024 kolumn i ograniczonego tekstu komórek.",
   "05222a2449fdb67e": "Tylko wartości komórek. Wykresy, obrazy i formatowanie nie są wyświetlane.",
   "9fd5e1a67eef8abb": "Tekst i obrazy. Układ i osadzone obiekty mogą różnić się od oryginału.",
+  "a50be788ea7f39dd": "Ten arkusz ma wartości poza kolumnami pokazanymi w podglądzie.",
   "4e847c438e6e8535": "Ten arkusz jest pusty.",
   "1b663256ff527feb": "Nie udało się wyrenderować tego dokumentu Office.",
   "5cf1904d8d2547e8": "Nie udało się wczytać przeglądarki Office.",
@@ -13366,6 +13367,7 @@
   "c721b2d1d3a71b6e": "Podglądy baz danych są ograniczone do 100 tabel.",
   "1dee3d6aebe912dd": "Podglądy tekstu obsługują pliki do 256 MB.",
   "b32ba29fde7513d2": "Ten plik zawiera dane binarne.",
+  "1739c231b22644c5": "Ten plik nie jest tekstem UTF-8. Otwórz go w innej aplikacji, aby zobaczyć jego zawartość.",
   "6899ece6b5c96d88": "Wiersz lub rekord przekracza limit podglądu 1 MB.",
   "01747e7d54d77bcd": "Podglądy tekstu obsługują do 5 milionów wierszy.",
   "ff20cd8ef9ef937b": "Pobieranie pliku nie zostało ukończone. Zamknij go i spróbuj ponownie.",
@@ -16465,7 +16467,16 @@
   "739c6af9b23c2762": "Nie udało się wyłączyć automatycznego scalania",
   "4567f447ab644255": "Host odmówił. Sprawdź, czy masz dostęp do zapisu i czy gałąź bazowa nie rozeszła się w sposób, którego host nie może scalić.",
   "5aeab156de5a401f": "Host odmówił. Sprawdź, czy automatyczne scalanie jest włączone dla tego repozytorium i czy masz dostęp do zapisu.",
-  "359ab84295216d99": ["Zamknięto ", ["closed"], " z ", ["total"], " pull requestów"],
+  "7d63b633f9abbc41": [
+    [
+      "total",
+      "plural",
+      {
+        "one": ["Zamknięto ", ["closed"], " z ", ["total"], " pull requestu"],
+        "other": ["Zamknięto ", ["closed"], " z ", ["total"], " pull requestów"]
+      }
+    ]
+  ],
   "57ea90f3b2eb4784": [
     [
       "closed",
@@ -18743,7 +18754,6 @@
   "ad4c0dc7cb149010": "Uruchom ponownie i wyłącz",
   "6cf55bab5d92fa90": "Uruchom ponownie i włącz",
   "cf6dd5eb5d624b4b": "Mikrofony, preferowane najpierw",
-  "fa38abe377bfcea4": "Zapisany mikrofon",
   "77ed3a8ee4c895f3": ["Przenieś ", ["name"], " wyżej"],
   "efea9381e4240de0": ["Przenieś ", ["name"], " niżej"],
   "83cae9e2273bb008": ["Zapomnij ", ["name"]],
@@ -19979,6 +19989,7 @@
   "75824e151ce4baeb": "Czcionka promptu",
   "116978c1acb7c03c": "Czcionka kodu",
   "4cd47a014ad813a1": "Czcionka terminala",
+  "00a02d9f361fedee": "Wygładzanie czcionek",
   "0379c50b189c248a": "Viewport przeglądarki",
   "16e9aabb21d65288": "Zoom przeglądarki",
   "f8117eec5bb99dd1": "Wygląd przeglądarki",
@@ -20057,6 +20068,7 @@
   "d5110e041bd41b25": "Opcje uśpienia",
   "ce4c1599719b5fd0": "Zawijanie wierszy",
   "50ae4184e50fc9f0": "Kontekst composera",
+  "5b0e2687bc15a535": "Wiersze wątków na pasku bocznym",
   "7ab7e47220db2448": "Domyślny stan pliku w diffach",
   "705185649eb930eb": "Zmiany białych znaków w diffach",
   "462923364881e9ec": "Proaktywnie otwieraj panele pull requestów i zmian",
@@ -20156,8 +20168,6 @@
   "d9507e2ba61f5d8a": "Zresetuj wywołania narzędzi w czacie do domyślnych",
   "c805c04e419a7bda": "To, co czytnik ekranu słyszy z otwartego wątku: początek tury, moment, gdy potrzebuje Cię, oraz jej zakończenie. Status i komunikaty dodają to, co agent pisze przed swoją ostatnią wiadomością. Wszystko dodaje każdy krok.",
   "968e6c674606ef15": "Zresetuj komunikaty czytnika ekranu do domyślnych",
-  "a3f935e3790361dc": "Show how full the context window is, and how much of your session and weekly limits is left, above the composer.",
-  "a797657c1cebd231": "Reset usage and context bars to default",
   "e105b889a58b66db": "Zacznij tytuł okna od statusu wątku, na przykład Wymaga zatwierdzenia, i jego nazwy, aby czytniki ekranu czytały je najpierw przy przełączaniu aplikacji. Paski zadań, udostępniane ekrany i trackery czasu też je widzą.",
   "ca90d2aed2c19d8e": "Zresetuj tytuł okna czytnika ekranu do domyślnego",
   "a97964cc6a5c7b10": "Wybierz kolory dla dodatków i usunięć, w tym liczników zmian.",
@@ -21697,7 +21707,6 @@
   "5d3d77350b09e739": "Rozmiar czcionki terminala",
   "c5523964c6410c74": "Użyj cieńszego wygładzania tekstu w skali szarości zamiast domyślnego z macOS.",
   "72459557623bb3a4": "Zresetuj wygładzanie czcionek do domyślnego",
-  "00a02d9f361fedee": "Wygładzanie czcionek",
   "59fc7da969abeb76": "Domyślnie zawijaj długie wiersze w blokach kodu, diffach i podglądach plików.",
   "2f235e2cee4e0fa0": "Zresetuj zawijanie wierszy do domyślnego",
   "dd67785d7253cec3": "Domyślnie zawijaj kod, diffy i podglądy plików",
@@ -22103,7 +22112,6 @@
   "a85e5014889a9732": "szeroki pełna szerokość kolumnowy układ wiadomości composer monitor",
   "43641551d79f7e37": "szeroko pełna szerokość w linii strona renderowanie wykres kokpit artefakt wyśrodkowany",
   "817c75fd131771b6": "dostosuj pokaż ukryj panel karta środowisko edytor skrypty gałąź pull request zmiany gita serwery automatyzacje pochodzenie limity użycia 5 godzin tygodniowy limit tokeny okno kontekstowe",
-  "5b0e2687bc15a535": "Wiersze wątków na pasku bocznym",
   "b5c67211f1634ede": "dostosuj układ pasek boczny wątek wiersz karta linia gałąź worktree środowisko maszyna projekt pull request zgłoszenia terminale agenci ukryj przenieś",
   "a9c3ac6e1ee4a822": "wnioskowanie wysiłek myślenie słupki wykres słowo etykieta poziom composer",
   "d588ba32a73e7116": "latex tex katex równania wzory markdown",
@@ -22674,7 +22682,6 @@
       }
     ]
   ],
-  "05c953d942199bee": "Aktualizacja gotowa do pobrania",
   "bf9b64067962d8fa": "Co się zmieniło",
   "bfb881c6040ecffa": [
     "Zmiany w ",
@@ -22778,6 +22785,18 @@
     ]
   ],
   "14eb31f3eb6dda11": "Aktualizuj",
+  "c8bac68c57d8335f": [
+    "Serwery do",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ],
   "3d9a2f6b9c114039": "Dostawcy",
   "f4baf8deafbb227d": "Pominięte",
   "f938bb483eb3d189": "uruchamia się ponownie jako ostatni",
@@ -23443,6 +23462,7 @@
   "4d5b104acfa26dae": "Otwórz jako pełny wątek",
   "e9fa2a9e07bc739a": "Otwórz na osobnej stronie",
   "8d190462c2dd9550": "Zamknij panel",
+  "cfb5a6c51e948b3f": "Ten link nie wskazuje, z którego uruchomienia to pochodzi.",
   "c39d3d15fe08b066": "To uruchomienie już go nie listuje.",
   "115c69de3202f664": "Otwórz",
   "a7cada74ffde72c4": [
@@ -23749,6 +23769,7 @@
   "0e8e6c1fcc13f183": "Nie udało się narysować tego slajdu.",
   "b8699141a765d996": "Ukryty slajd",
   "cc8f5047ecbc7757": "Ten skoroszyt nie ma widocznych arkuszy.",
+  "e89641b1ab544173": "Nie udało się otworzyć tego arkusza.",
   "8884cc0b9558c120": [
     [
       "count",
@@ -23761,7 +23782,6 @@
       }
     ]
   ],
-  "e89641b1ab544173": "Nie udało się otworzyć tego arkusza.",
   "b59e148b58063f63": "Nie udało się narysować tych komórek. Spróbuj przewinąć do innego obszaru.",
   "47c6aaf52712cbf0": "Nie udało się narysować tych komórek.",
   "949398bd7daa657e": "Zmiana rozmiaru podglądu...",
