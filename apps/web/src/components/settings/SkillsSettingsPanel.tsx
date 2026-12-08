@@ -82,7 +82,7 @@ export function SkillsSettingsPanel(props: {
                   <OriginBadge origin={skillOrigin(skill)} />
                   {skill.enabled ? null : (
                     <Badge variant="outline" size="sm">
-                      {gt("Off")}
+                      {gt`Off`}
                     </Badge>
                   )}
                 </span>
@@ -139,11 +139,11 @@ function ShareButton(props: {
       const { url } = result.value;
       toastManager.add({
         type: "success",
-        title: gt("Pull request opened for {name}", { name: props.skill.name }),
-        description: gt("Teammates get the skill once it is merged."),
+        title: gt`Pull request opened for ${{ name: props.skill.name }}`,
+        description: gt`Teammates get the skill once it is merged.`,
         // Browsers block a new tab once the click that started the share is old.
         actionProps: {
-          children: gt("Open pull request"),
+          children: gt`Open pull request`,
           onClick: () => void readLocalApi()?.shell.openExternal(url),
         },
       });
@@ -151,7 +151,7 @@ function ShareButton(props: {
       const failure = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: gt("Could not share {name}", { name: props.skill.name }),
+        title: gt`Could not share ${{ name: props.skill.name }}`,
         description:
           typeof failure === "object" && failure !== null && "detail" in failure
             ? String(failure.detail)
@@ -161,7 +161,7 @@ function ShareButton(props: {
   };
   return (
     <Button size="xs" variant="outline" disabled={busy} onClick={() => void share()}>
-      {gt("Share with team")}
+      {gt`Share with team`}
     </Button>
   );
 }
@@ -170,13 +170,13 @@ function OriginBadge({ origin }: { readonly origin: SkillOrigin }) {
   const gt = useGT();
   const label =
     origin.kind === "team"
-      ? gt("Team")
+      ? gt`Team`
       : origin.kind === "project"
-        ? gt("Project")
+        ? gt`Project`
         : origin.kind === "global"
-          ? gt("Global")
+          ? gt`Global`
           : origin.kind === "built-in"
-            ? gt("Built-in")
+            ? gt`Built-in`
             : origin.plugin;
   return (
     <Badge variant={origin.kind === "team" ? "default" : "outline"} size="sm">

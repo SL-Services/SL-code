@@ -38,7 +38,7 @@ function HubTasksEntry({ environmentId }: { readonly environmentId: EnvironmentI
         onClick={() => void navigate({ to: "/settings/connections" })}
       >
         <UsersIcon className="me-2 size-3.5" aria-hidden />
-        {gt("Connect your team Hub")}
+        {gt`Connect your team Hub`}
       </Button>
     );
   }
@@ -56,7 +56,7 @@ function HubTasksEntry({ environmentId }: { readonly environmentId: EnvironmentI
         onClick={() => setOpen((value) => !value)}
       >
         <SendIcon className="me-2 size-3.5" aria-hidden />
-        <span className="flex-1 truncate text-start">{gt("Sent to teammates")}</span>
+        <span className="flex-1 truncate text-start">{gt`Sent to teammates`}</span>
         <span className="text-muted-foreground tabular-nums">{sent.length}</span>
         <ChevronRightIcon className={cn("size-3.5 transition-transform", open && "rotate-90")} />
       </Button>
@@ -89,7 +89,7 @@ function HubTasksEntry({ environmentId }: { readonly environmentId: EnvironmentI
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label={gt("Forget")}
+                aria-label={gt`Forget`}
                 onClick={() =>
                   setSent((tasks) =>
                     tasks.filter(

@@ -10,7 +10,7 @@ function SettingsSkillsRoute() {
   if (!environment) {
     return (
       <p className="p-8 text-sm text-muted-foreground">
-        {gt("Connect an environment to see its skills.")}
+        {gt`Connect an environment to see its skills.`}
       </p>
     );
   }
