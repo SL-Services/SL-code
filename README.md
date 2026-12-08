@@ -60,6 +60,7 @@ Pousser un tag `v*` lance [`sl-release.yml`](./.github/workflows/sl-release.yml)
 git remote add upstream https://github.com/pingdotgg/t3code.git   # une seule fois
 git fetch upstream
 git merge upstream/main
+node scripts/sl-brand.ts   # renomme les nouveaux textes en « SL Code » et garde leurs traductions
 ```
 
 Résolvez les conflits, puis poussez un nouveau tag pour publier la mise à jour.
