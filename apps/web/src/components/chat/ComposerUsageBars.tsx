@@ -35,7 +35,7 @@ export function ComposerUsageBars({
         <Button
           size="icon-xs"
           variant="ghost"
-          aria-label={gt("Hide usage and context bars")}
+          aria-label={gt`Hide usage and context bars`}
           onClick={() => updateClientSettings({ composerUsageBarsVisible: false })}
         >
           <XIcon aria-hidden />

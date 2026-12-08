@@ -48,7 +48,7 @@ function VaultButton({ environmentId }: { readonly environmentId: EnvironmentId 
         onClick={() => setOpen(true)}
       >
         <KeyRoundIcon className="me-2 size-3.5" aria-hidden />
-        {gt("Vault")}
+        {gt`Vault`}
       </Button>
       {open ? <VaultDialog environmentId={environmentId} onClose={() => setOpen(false)} /> : null}
     </>
@@ -77,17 +77,15 @@ function VaultDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogPopup className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>{gt("Vault")}</DialogTitle>
+          <DialogTitle>{gt`Vault`}</DialogTitle>
           <DialogDescription>
-            {gt(
-              "Values your agents set aside for you. They never appear in a conversation or in an agent's context.",
-            )}
+            {gt`Values your agents set aside for you. They never appear in a conversation or in an agent's context.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
           {entries.data?.entries.length === 0 ? (
             <p className="text-sm text-muted-foreground" role="status">
-              {gt("Nothing here yet. When an agent sets a value aside for you, it appears here.")}
+              {gt`Nothing here yet. When an agent sets a value aside for you, it appears here.`}
             </p>
           ) : (
             <ul className="divide-y divide-border/60">
@@ -132,7 +130,7 @@ function VaultRow({
     if (!isAtomCommandInterrupted(result)) {
       toastManager.add({
         type: "error",
-        title: gt("Could not open this entry"),
+        title: gt`Could not open this entry`,
         description: String(squashAtomCommandFailure(result)),
       });
     }
@@ -141,7 +139,7 @@ function VaultRow({
 
   const onDelete = async () => {
     const confirmed = await (requestConfirmDialog(
-      gt("Delete “{label}” from the Vault? This cannot be undone.", { label: entry.label }),
+      gt`Delete “${{ label: entry.label }}” from the Vault? This cannot be undone.`,
     ) ?? Promise.resolve(false));
     if (!confirmed) return;
     setBusy(true);
@@ -170,7 +168,7 @@ function VaultRow({
             disabled={busy}
             onClick={async () => setValue(value === null ? await fetchValue() : null)}
           >
-            {value === null ? gt("Reveal") : gt("Hide")}
+            {value === null ? gt`Reveal` : gt`Hide`}
           </Button>
           <Button
             size="xs"
@@ -181,10 +179,10 @@ function VaultRow({
               if (text !== null) copyToClipboard(text, undefined);
             }}
           >
-            {isCopied ? gt("Copied") : gt("Copy")}
+            {isCopied ? gt`Copied` : gt`Copy`}
           </Button>
           <Button size="xs" variant="outline" disabled={busy} onClick={() => void onDelete()}>
-            {gt("Delete")}
+            {gt`Delete`}
           </Button>
         </div>
       ) : null}
