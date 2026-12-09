@@ -108,7 +108,14 @@ export function toSubmission(input: {
     const position = reviewPositionInPatch(input.patch, finding.path, finding.line, "new");
     const body = finding.severity === "blocking" ? `**Blocking:** ${finding.body}` : finding.body;
     if (position === null) unanchored.push(`- \`${finding.path}:${finding.line}\` ${body}`);
-    else comments.push({ path: finding.path, position, body });
+    else {
+      comments.push({
+        path: finding.path,
+        ...(position.oldPath === undefined ? {} : { oldPath: position.oldPath }),
+        position: position.position,
+        body,
+      });
+    }
   }
   const blocking = input.review.findings.some((f) => f.severity === "blocking");
   const verdict: PullRequestReviewVerdict = blocking
@@ -169,7 +176,6 @@ export const reviewPullRequest = Effect.fnUntraced(function* (input: {
   const outcome = yield* runTask({
     task: {
       taskId: request.runId,
-      kind: "qa",
       project: request.project,
       prompt: buildReviewPrompt({ title: request.title, patch: diff.patch, context }),
       hideGlobs: DEFAULT_HIDE,

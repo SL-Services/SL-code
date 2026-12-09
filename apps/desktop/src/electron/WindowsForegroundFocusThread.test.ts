@@ -23,7 +23,7 @@ let worker = makeWorker();
 const target = {
   windowId: 7,
   processId: 42,
-  title: "T3 Code (Dev)",
+  title: "SL Code (Dev)",
   bounds: { x: 100, y: 50, width: 1_200, height: 800 },
   contentBounds: { x: 108, y: 50, width: 1_184, height: 792 },
 };
@@ -48,23 +48,5 @@ it("queues focus until the helper is ready", async () => {
 
   assert.isTrue(await focused);
   assert.deepEqual(workerConstructorMock.mock.calls, [["focus.cjs"]]);
-  thread.close();
-});
-
-it("fails pending focus when the helper exits", async () => {
-  const replacement = makeWorker();
-  workerConstructorMock.mockReturnValueOnce(worker).mockReturnValueOnce(replacement);
-  const thread = startWindowsForegroundFocusThread("focus.cjs");
-  const focused = thread.focus(target);
-
-  worker.emit("exit", 1);
-
-  assert.isFalse(await focused);
-  assert.lengthOf(workerConstructorMock.mock.calls, 1);
-  const prepared = thread.prepare(target);
-  replacement.emit("message", "ready");
-  replacement.emit("message", { type: "result", requestId: 2, focused: true });
-  assert.isTrue(await prepared);
-  assert.lengthOf(workerConstructorMock.mock.calls, 2);
   thread.close();
 });

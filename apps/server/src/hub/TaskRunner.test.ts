@@ -22,7 +22,6 @@ const layer = processRunnerLayer.pipe(Layer.provideMerge(NodeServices.layer));
 
 const task = (over: Partial<HubTask> = {}): HubTask => ({
   taskId: "11111111-1111-1111-1111-111111111111",
-  kind: "delegate",
   project: "web",
   prompt: "add a file",
   hideGlobs: ["**/.env*"],
@@ -93,8 +92,8 @@ describe("parseStreamLine", () => {
 });
 
 describe("claudeArgs", () => {
-  it("keeps Q&A read-only and denies secret reads", () => {
-    const args = claudeArgs(task({ kind: "qa" }));
+  it("stays read-only and denies secret reads", () => {
+    const args = claudeArgs(task());
     expect(args).toContain("stream-json");
     expect(args[args.indexOf("--allowedTools") + 1]).toBe("Read,Grep,Glob");
     expect(args[args.indexOf("--disallowedTools") + 1]).toBe("Read(**/.env*)");
@@ -102,89 +101,22 @@ describe("claudeArgs", () => {
   });
 });
 
-describe("control", () => {
-  it("resumes the agent session and also denies edits to secret files", () => {
-    const args = claudeArgs(task({ kind: "control" }), "agent-session-1");
-    expect(args.slice(args.indexOf("--resume"), args.indexOf("--resume") + 2)).toEqual([
-      "--resume",
-      "agent-session-1",
-    ]);
-    expect(args[args.indexOf("--disallowedTools") + 1]).toBe(
-      "Read(**/.env*),Edit(**/.env*),Write(**/.env*)",
-    );
-    expect(claudeArgs(task({ kind: "control" }))).not.toContain("--resume");
-  });
-
-  it("reads the agent's session id from its result line", () => {
-    expect(
-      parseStreamLine(JSON.stringify({ type: "result", result: "ok", session_id: "s-9" })),
-    ).toEqual([{ type: "result", text: "ok", isError: false, sessionId: "s-9" }]);
-  });
-
-  it.effect("works in the owner's own checkout, with no worktree and no commit", () =>
-    Effect.gen(function* () {
-      const { root, repo } = makeRepo();
-      const outcome = yield* runTask({
-        task: task({ kind: "control" }),
-        repoDir: repo,
-        command: fakeClaude(root),
-        onEvent: () => {},
-      });
-      expect(outcome.status).toBe("done");
-      expect(outcome.branch).toBeUndefined();
-      expect(NodeFS.existsSync(NodePath.join(root, ".sl-agent-tasks"))).toBe(false);
-      expect(NodeFS.existsSync(NodePath.join(repo, "made.txt"))).toBe(true);
-    }).pipe(Effect.provide(layer)),
-  );
-});
-
 describe("runTask", () => {
-  it.effect("delegation works in an isolated worktree on agent-task/<id> and commits there", () =>
+  it.effect("runs in the repo itself, on the subscription, and reports the result", () =>
     Effect.gen(function* () {
       const { root, repo, git } = makeRepo();
       const events: Array<AgentEvent> = [];
       process.env.ANTHROPIC_API_KEY = "sk-should-not-leak";
-
       const outcome = yield* runTask({
         task: task(),
         repoDir: repo,
         command: fakeClaude(root),
         onEvent: (e) => events.push(e),
       });
-
-      const worktree = NodePath.join(root, ".sl-agent-tasks", `repo-${task().taskId}`);
-      expect(outcome).toMatchObject({
-        status: "done",
-        branch: `agent-task/${task().taskId}`,
-      });
-      expect(outcome.result.startsWith("all done")).toBe(true);
-      expect(NodeFS.existsSync(NodePath.join(worktree, "made.txt"))).toBe(true);
+      expect(outcome).toEqual({ status: "done", result: "all done" });
       expect(events.map((e) => e.type)).toEqual(["text", "tool", "result"]);
-      expect(NodeFS.existsSync(NodePath.join(repo, "made.txt"))).toBe(false); // owner's checkout untouched
-      expect(NodeFS.readFileSync(NodePath.join(worktree, "env.txt"), "utf8").trim()).toBe("key="); // subscription auth
-      // Either the work is committed on its branch, or a local git rule refused and the result says so.
-      const subject = git("log", "-1", "--format=%s", `agent-task/${task().taskId}`)
-        .toString()
-        .trim();
-      expect(
-        subject === `agent task ${task().taskId}` || outcome.result.includes("[commit refused"),
-      ).toBe(true);
+      expect(NodeFS.readFileSync(NodePath.join(repo, "env.txt"), "utf8").trim()).toBe("key=");
       expect(git("branch", "--show-current").toString().trim()).toBe("main");
-    }).pipe(Effect.provide(layer)),
-  );
-
-  it.effect("Q&A runs in the repo itself without creating a worktree or branch", () =>
-    Effect.gen(function* () {
-      const { root, repo, git } = makeRepo();
-      const outcome = yield* runTask({
-        task: task({ kind: "qa" }),
-        repoDir: repo,
-        command: fakeClaude(root),
-        onEvent: () => {},
-      });
-      expect(outcome.status).toBe("done");
-      expect(outcome.branch).toBeUndefined();
-      expect(git("branch", "--list", "agent-task/*").toString().trim()).toBe("");
     }).pipe(Effect.provide(layer)),
   );
 });

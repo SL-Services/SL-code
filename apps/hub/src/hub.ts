@@ -4,30 +4,17 @@ import type { Db } from "./db.ts";
 import type { GithubApi } from "./github.ts";
 import type { Relay } from "./relay.ts";
 import { createExperts } from "./experts.ts";
-import { createTasks, fail, json } from "./tasks.ts";
+import { createLinks, fail, json } from "./links.ts";
 import { createWebhooks } from "./webhooks.ts";
 
 const SESSION_DAYS = 30;
 const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
-const MAX_SKILL_BYTES = 64 * 1024;
 
 const sha256 = (text: string) => NodeCrypto.createHash("sha256").update(text).digest("hex");
 
 interface Caller {
   readonly id: number;
   readonly login: string;
-}
-
-/** Skills are Claude Code `SKILL.md` files: YAML frontmatter whose `name` matches the skill name. */
-export function validateSkill(name: string, content: string): string | null {
-  if (!SLUG.test(name)) return "invalid skill name";
-  if (Buffer.byteLength(content) > MAX_SKILL_BYTES) return "skill too large";
-  const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(content)?.[1];
-  if (front === undefined) return "SKILL.md needs YAML frontmatter";
-  const declared = /^name:\s*["']?([^"'\r\n]+?)["']?\s*$/m.exec(front)?.[1];
-  if (declared !== name) return "frontmatter name must match the skill name";
-  if (!/^description:\s*\S/m.test(front)) return "frontmatter needs a description";
-  return null;
 }
 
 export function createHub(deps: {
@@ -38,7 +25,7 @@ export function createHub(deps: {
   readonly linkTimeoutMs?: number;
 }) {
   const { db, github, relay } = deps;
-  const tasks = createTasks({
+  const links = createLinks({
     db,
     relay,
     ...(deps.linkTimeoutMs === undefined ? {} : { linkTimeoutMs: deps.linkTimeoutMs }),
@@ -136,37 +123,6 @@ export function createHub(deps: {
     return json(200, { token: session, expiresAt: expires.toISOString(), login: gh.login });
   }
 
-  async function skillList(orgId: number, projectId: number | null) {
-    return (
-      await db.query<{ name: string; version: number; content: string; project: string | null }>(
-        `SELECT s.name, s.version, s.content, p.name AS project
-         FROM skills s LEFT JOIN projects p ON p.id = s.project_id
-         WHERE s.org_id = $1 AND (s.project_id IS NULL OR s.project_id = $2::bigint)
-         ORDER BY s.project_id NULLS FIRST, s.name`,
-        [orgId, projectId],
-      )
-    ).rows;
-  }
-
-  async function putSkill(input: {
-    orgId: number;
-    projectId: number | null;
-    name: string;
-    content: string;
-    userId: number;
-  }) {
-    const row = await one<{ version: number }>(
-      `INSERT INTO skills (org_id, project_id, name, content, updated_by)
-       VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (org_id, COALESCE(project_id, 0), name)
-       DO UPDATE SET content = EXCLUDED.content, version = skills.version + 1,
-                     updated_by = EXCLUDED.updated_by, updated_at = now()
-       RETURNING version`,
-      [input.orgId, input.projectId, input.name, input.content, input.userId],
-    );
-    return row!.version;
-  }
-
   async function handle(req: Request): Promise<Response> {
     const url = new URL(req.url);
     const path = url.pathname;
@@ -206,28 +162,13 @@ export function createHub(deps: {
       return json(200, { org, members: count });
     }
 
-    if (method === "GET" && path === "/v1/tasks/pending") return tasks.pending(me);
-
     const linkAnswer = /^\/v1\/links\/([0-9a-f-]{36})$/.exec(path);
     if (method === "POST" && linkAnswer !== null) {
-      return tasks.answerLink(
+      return links.answerLink(
         me,
         linkAnswer[1]!,
         (await req.json().catch(() => ({}))) as Record<string, any>,
       );
-    }
-
-    const taskRoute = /^\/v1\/tasks\/([0-9a-f-]{36})(\/respond|\/progress|\/cancel)?$/.exec(path);
-    if (taskRoute !== null) {
-      const id = taskRoute[1]!;
-      const body =
-        method === "POST" ? ((await req.json().catch(() => ({}))) as Record<string, any>) : {};
-      if (method === "GET" && taskRoute[2] === undefined) return tasks.get(me, id);
-      if (method === "POST" && taskRoute[2] === "/respond")
-        return tasks.respond(me, id, body.accept === true);
-      if (method === "POST" && taskRoute[2] === "/progress") return tasks.progress(me, id, body);
-      if (method === "POST" && taskRoute[2] === "/cancel") return tasks.cancel(me, id);
-      return fail(404, "not found");
     }
 
     const orgRoute = /^\/v1\/orgs\/([a-z0-9-]+)(\/.*)?$/.exec(path);
@@ -246,23 +187,15 @@ export function createHub(deps: {
     }
 
     if (method === "PUT" && rest === "/policy") {
-      return tasks.putPolicy(
+      return links.putPolicy(
         me,
         membership.id,
         (await req.json().catch(() => ({}))) as Record<string, any>,
       );
     }
-    if (method === "GET" && rest === "/policy") return tasks.policies(me, membership.id);
+    if (method === "GET" && rest === "/policy") return links.policies(me, membership.id);
     if (method === "POST" && rest === "/links") {
-      return tasks.requestLink(
-        me,
-        membership.id,
-        (await req.json().catch(() => ({}))) as Record<string, any>,
-      );
-    }
-    if (method === "GET" && rest === "/tasks") return tasks.history(me, membership.id);
-    if (method === "POST" && rest === "/tasks") {
-      return tasks.create(
+      return links.requestLink(
         me,
         membership.id,
         (await req.json().catch(() => ({}))) as Record<string, any>,
@@ -271,17 +204,8 @@ export function createHub(deps: {
 
     if (method === "GET" && rest === "/members") {
       const rows = (
-        await db.query<{
-          id: number;
-          login: string;
-          name: string | null;
-          role: string;
-          running: number;
-        }>(
-          `SELECT u.id, u.login, u.name, m.role,
-             (SELECT count(*)::int FROM tasks t
-              WHERE t.to_user = u.id AND t.org_id = m.org_id
-                AND t.status IN ('accepted', 'running')) AS running
+        await db.query<{ id: number; login: string; name: string | null; role: string }>(
+          `SELECT u.id, u.login, u.name, m.role
            FROM org_members m JOIN users u ON u.id = m.user_id
            WHERE m.org_id = $1 ORDER BY u.login`,
           [membership.id],
@@ -367,48 +291,6 @@ export function createHub(deps: {
         [membership.id, name, repoUrl ?? null],
       );
       return json(200, { name });
-    }
-
-    // Org skills: admins publish. Project skills: any org member publishes.
-    const skillPut = /^(?:\/projects\/([a-z0-9-]+))?\/skills\/([^/]+)$/.exec(rest);
-    if (method === "PUT" && skillPut !== null) {
-      const [, projectName, name] = skillPut;
-      if (projectName === undefined && membership.role !== "admin") {
-        return fail(403, "only org admins can publish org-level skills");
-      }
-      const content = await req.text();
-      const problem = validateSkill(name!, content);
-      if (problem !== null) return fail(400, problem);
-      const project =
-        projectName === undefined
-          ? null
-          : await one<{ id: number }>("SELECT id FROM projects WHERE org_id = $1 AND name = $2", [
-              membership.id,
-              projectName,
-            ]);
-      if (project === undefined) return fail(404, "project not found");
-      const version = await putSkill({
-        orgId: membership.id,
-        projectId: project?.id ?? null,
-        name: name!,
-        content,
-        userId: me.id,
-      });
-      return json(200, { name, version });
-    }
-
-    // Everything a node needs: org skills plus, optionally, one project's skills.
-    if (method === "GET" && rest === "/skills") {
-      const projectName = url.searchParams.get("project");
-      const project =
-        projectName === null
-          ? null
-          : await one<{ id: number }>("SELECT id FROM projects WHERE org_id = $1 AND name = $2", [
-              membership.id,
-              projectName,
-            ]);
-      if (project === undefined) return fail(404, "project not found");
-      return json(200, { skills: await skillList(membership.id, project?.id ?? null) });
     }
 
     return fail(404, "not found");

@@ -39,8 +39,8 @@ const checkoutsText = (repos: Readonly<Record<string, string>>) =>
     .join("\n");
 
 /**
- * Connects this machine to the team's Hub, which turns on delegation, control, shared skills and
- * the Vault's team features. Signing in uses this machine's GitHub account; saving applies at once.
+ * Connects this machine to the team's Hub, which turns on teammates, shared skills and the
+ * Vault's team features. Signing in uses this machine's GitHub account; saving applies at once.
  */
 export function HubConnectionSettings({
   environmentId,
@@ -57,18 +57,14 @@ export function HubConnectionSettings({
   const clear = useAtomCommand(hubOffersEnvironment.clearHub);
   const [url, setUrl] = useState<string | null>(null);
   const [org, setOrg] = useState<string | null>(null);
-  const [project, setProject] = useState<string | null>(null);
   const [checkouts, setCheckouts] = useState<string | null>(null);
-  const [control, setControl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (status.data == null) return null;
   const current = status.data;
 
   const urlText = url ?? current.url;
   const orgText = org ?? current.org;
-  const projectText = project ?? current.project;
   const checkoutsValue = checkouts ?? checkoutsText(current.repos);
-  const controlText = control ?? current.controlProjects.join(", ");
   const ready = urlText.trim() !== "" && orgText.trim() !== "";
 
   const run = async (action: () => Promise<{ readonly _tag: string }>, failure: string) => {
@@ -78,9 +74,7 @@ export function HubConnectionSettings({
     if (result._tag === "Success") {
       setUrl(null);
       setOrg(null);
-      setProject(null);
       setCheckouts(null);
-      setControl(null);
     } else if (!isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
       const reason =
@@ -95,85 +89,65 @@ export function HubConnectionSettings({
           typeof error.detail === "string"
             ? error.detail
             : reason === "invalid_config"
-              ? gt("Check the address, the organization and the project names.")
+              ? gt`Check the address, the organization and the project names.`
               : reason === "hub_unreachable"
-                ? gt("The Hub could not be reached.")
+                ? gt`The Hub could not be reached.`
                 : reason === "login_failed"
-                  ? gt("The Hub refused this GitHub account.")
+                  ? gt`The Hub refused this GitHub account.`
                   : String(error),
       });
     }
   };
 
   return (
-    <SettingsSection title={gt("Team Hub")}>
+    <SettingsSection title={gt`Team Hub`}>
       <div className={`${ITEM_ROW_CLASSNAME} space-y-2`}>
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs text-muted-foreground">
-            {gt(
-              "Connect to your team's Hub to delegate tasks, take over teammates' agents, share skills and answer requests.",
-            )}
+            {gt`Connect to your team's Hub to send tasks to teammates and share skills.`}
           </p>
           <Badge variant={current.configured ? "success" : "outline"}>
-            {current.configured ? gt("Connected") : gt("Not set up")}
+            {current.configured ? gt`Connected` : gt`Not set up`}
           </Badge>
         </div>
         {current.configured ? (
           current.login === "" ? null : (
             <p className="text-xs text-muted-foreground">
-              {gt("Signed in to GitHub as {login}.", { login: current.login })}
+              {gt`Signed in to GitHub as ${{ login: current.login }}.`}
             </p>
           )
         ) : (
           <p className="text-xs text-muted-foreground">
-            {gt(
-              "Enter the Hub address your team gave you (on Tailscale, join the network first) and your GitHub organization, then sign in with the GitHub account already on this machine (gh auth login or GH_TOKEN).",
-            )}
+            {gt`Enter the Hub address your team gave you (on Tailscale, join the network first) and your GitHub organization, then sign in with the GitHub account already on this machine (gh auth login or GH_TOKEN).`}
           </p>
         )}
         {current.source === "environment" ? (
           <p className="text-xs text-muted-foreground">
-            {gt(
-              "This setup comes from the server's environment variables. Saving here replaces it.",
-            )}
+            {gt`This setup comes from the server's environment variables. Saving here replaces it.`}
           </p>
         ) : null}
         <Input
           size="sm"
           value={urlText}
           onChange={(event) => setUrl(event.target.value)}
-          placeholder={gt("Hub address, for example https://hub.example.com")}
-          aria-label={gt("Hub address")}
+          placeholder={gt`Hub address, for example https://hub.example.com`}
+          aria-label={gt`Hub address`}
         />
         <Input
           size="sm"
           value={orgText}
           onChange={(event) => setOrg(event.target.value)}
-          placeholder={gt("GitHub organization")}
-          aria-label={gt("GitHub organization")}
+          placeholder={gt`GitHub organization`}
+          aria-label={gt`GitHub organization`}
         />
         {current.configured ? (
           <>
-            <Input
-              size="sm"
-              value={projectText}
-              onChange={(event) => setProject(event.target.value)}
-              placeholder={gt("Project whose skills you also get (optional)")}
-              aria-label={gt("Project for skills")}
-            />
             <Textarea
               value={checkoutsValue}
               onChange={(event) => setCheckouts(event.target.value)}
-              placeholder={gt("Your checkouts, one per line: project=/path/to/checkout")}
-              aria-label={gt("Local checkouts")}
+              placeholder={gt`Your checkouts, one per line: project=/path/to/checkout`}
+              aria-label={gt`Local checkouts`}
               rows={3}
-            />
-            <Input
-              size="sm"
-              value={controlText}
-              onChange={(event) => setControl(event.target.value)}
-              placeholder={gt("Projects teammates may take over here (optional)")}
-              aria-label={gt("Projects open to control")}
             />
           </>
         ) : null}
@@ -186,11 +160,11 @@ export function HubConnectionSettings({
               onClick={() =>
                 void run(
                   () => clear({ environmentId, input: {} }),
-                  gt("Could not disconnect the Hub"),
+                  gt`Could not disconnect the Hub`,
                 )
               }
             >
-              {gt("Disconnect")}
+              {gt`Disconnect`}
             </Button>
           ) : null}
           <Button
@@ -204,19 +178,14 @@ export function HubConnectionSettings({
                     input: {
                       url: urlText.trim(),
                       org: orgText.trim(),
-                      project: projectText.trim(),
                       repos: parseCheckouts(checkoutsValue),
-                      controlProjects: controlText
-                        .split(",")
-                        .map((name) => name.trim())
-                        .filter(Boolean),
                     },
                   }),
-                gt("Could not connect to the Hub"),
+                gt`Could not connect to the Hub`,
               )
             }
           >
-            {current.configured ? gt("Save") : gt("Sign in with GitHub")}
+            {current.configured ? gt`Save` : gt`Sign in with GitHub`}
           </Button>
         </div>
       </div>
